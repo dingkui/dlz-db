@@ -18,6 +18,7 @@ import java.util.function.Supplier;
 @Slf4j
 public class DlzDbAdapter{
     private volatile ISqlExecutor sqlExecutor;
+    private boolean dataSourceInitialized;
     private final Supplier<DataSource> dataSourceMaker;
     private final Supplier<ISqlExecutor> sqlExecutorMaker;
     private final DlzDbProperties sqlConfig;
@@ -43,14 +44,17 @@ public class DlzDbAdapter{
         if (sqlExecutor == null) {
             synchronized (DlzDbAdapter.class) {
                 if (sqlExecutor == null) {
-                    DB.ds.setDefaultDataSource(dataSourceMaker.get());
+                    if (!dataSourceInitialized) {
+                        DB.ds.setDefaultDataSource(dataSourceMaker.get());
+                        dataSourceInitialized = true;
+                    }
 
                     final ISqlExecutor sqlExecutor1 = sqlExecutorMaker.get();
                     DbLogUtil.init(sqlConfig);
 
                     SqlHolder.init();
 
-                    SqlHolder.loadDbSql();
+                    SqlHolder.loadDbSql(sqlExecutor1, sqlConfig);
                     this.sqlExecutor = sqlExecutor1;
                     // 自动更新数据库结构
                     if (sqlConfig.getHelper().isAutoUpdate()) {

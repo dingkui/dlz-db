@@ -145,10 +145,17 @@ public class SqlHolder {
     }
 
     public static void loadDbSql(){
-        if(DBHolder.getSqlConfig().isUseDbSql()){
-            String sql = clearSql(DBHolder.getSqlConfig().getSql());
+        if (DBHolder.getSqlConfig().isUseDbSql()) {
+            loadDbSql(DBHolder.getSqlExecutor(), DBHolder.getSqlConfig());
+        }
+    }
+
+    /** 初始化阶段直接使用已创建的执行器，避免重新进入全局初始化。 */
+    public static void loadDbSql(com.dlz.db.core.ISqlExecutor executor, com.dlz.db.core.DlzDbProperties properties){
+        if(properties.isUseDbSql()){
+            String sql = clearSql(properties.getSql());
             try {
-                List<ResultMap> mapList = DBHolder.getSqlExecutor().getList(sql);
+                List<ResultMap> mapList = executor.getList(sql);
                 mapList.forEach(item->addSqlSetting("key."+item.getStr("k"),item.getStr("s"),true));
             }catch (Exception e){
                 log.error(ExceptionUtils.getStackTrace(e));
