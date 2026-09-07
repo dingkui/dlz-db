@@ -246,9 +246,9 @@ class ConditionTest {
         assertNotNull(result);
         assertEquals("WHERE (exists(select 1 FROM dual WHERE x=1))", getSql(result));
         result = Condition.where().sql("exists(select 1 FROM dual WHERE x=#{x})",new JSONMap());
-        assertEquals("WHERE (exists(select 1 FROM dual WHERE x='null'))", getSql(result));
+        assertEquals("WHERE (exists(select 1 FROM dual WHERE x=NULL))", getSql(result));
         result = Condition.where().sql("exists(select 1 FROM dual WHERE x=#{x})",null);
-        assertEquals("WHERE (exists(select 1 FROM dual WHERE x='null'))", getSql(result));
+        assertEquals("WHERE (exists(select 1 FROM dual WHERE x=NULL))", getSql(result));
     }
     @Test
     @DisplayName("测试 sql()null 方法")
