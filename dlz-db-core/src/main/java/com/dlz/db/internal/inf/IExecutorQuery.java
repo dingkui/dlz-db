@@ -8,6 +8,8 @@ import com.dlz.db.internal.holder.DBHolder;
 import com.dlz.db.internal.holder.SqlRunThreadHolder;
 
 import java.util.List;
+import com.dlz.db.option.*;
+import java.util.ArrayList;
 
 /**
  * 查询执行器：把构造器渲染出的 SQL 真正交给数据库执行，并按期望类型返回结果。
@@ -21,34 +23,39 @@ import java.util.List;
  * </ul>
  *
  * <p>{@code IConvertorToFieldName} 参数用于本次查询临时覆盖默认"列名→属性名"转换策略
- * （例如禁用下划线转驼峰），仅作用于当前线程本次调用。
+ * （例如禁用下划线转驼峰），作为 Option 保存在当前查询上，执行期间生效；不会被其他查询消耗。
  */
-public interface IExecutorQuery<ME extends IExecutorQuery> extends ISqlPara ,IChained<ME>{
+public interface IExecutorQuery<ME extends IExecutorQuery> extends ISqlPara ,IChained<ME>, DbOptionAware{
     /** 当前绑定的分页对象（由分页构造器设置）。 */
     Page<?> getPage();
 
     /** 由分页构造器调用，注入分页对象。业务代码通常不直接调用。 */
     void setPage(Page<?> page);
 
+    ME options(DbOptions options);
+
+    default ME options(DbOption... options) {
+        return options(DbOptions.resolve(DbOperation.SELECT, options));
+    }
+
+    /** 转换规则属于当前查询；重复设置覆盖旧规则，null 恢复默认。 */
     default ME convert(IConvertorToFieldName convertor) {
-        if(convertor != null){
-            SqlRunThreadHolder.setConvertorToFieldName(convertor);
-        }
-        return me();
+        List<DbOption> options = new ArrayList<>(getDbOptions().asList());
+        options.removeIf(option -> option instanceof ConvertOption);
+        if (convertor != null) options.add(new ConvertOption(convertor));
+        return options(DbOptions.resolve(DbOperation.SELECT, options.toArray(new DbOption[0])));
     }
 
     default ME convertNative() {
-        SqlRunThreadHolder.setConvertorToFieldName(new NameConvertNative());
-        return me();
+        return convert(new NameConvertNative());
     }
-
     /**
      * 查询单条，返回 {@link ResultMap}（支持 {@code getStr("a.b.c")} 深度取值）。
      * <p>严格模式：无结果返回 {@code null}；多条结果抛出非唯一结果异常。</p>
      * <pre>ResultMap row = ...queryOne();</pre>
      */
     default ResultMap queryOne() {
-        return DBHolder.doDb(s->s.getMap(this, true));
+        return DBHolder.doDb(this, s->s.getMap(this, true));
     }
 
     /**
@@ -56,17 +63,17 @@ public interface IExecutorQuery<ME extends IExecutorQuery> extends ISqlPara ,ICh
      * <p>非严格模式：无结果返回 {@code null}；多条结果返回第一条。</p>
      */
     default ResultMap queryFirst() {
-        return DBHolder.doDb(s->s.getMap(this, false));
+        return DBHolder.doDb(this, s->s.getMap(this, false));
     }
 
     /** 查询列表，返回 {@link ResultMap} 列表。 */
     default List<ResultMap> queryList() {
-        return DBHolder.doDb(s->s.getMapList(this));
+        return DBHolder.doDb(this, s->s.getMapList(this));
     }
 
     /** 分页查询，返回 {@link ResultMap} 分页（附带总数、页号等）。 */
     default Page<ResultMap> queryPage() {
-        return DBHolder.doDb(s->s.getPage(this));
+        return DBHolder.doDb(this, s->s.getPage(this));
     }
 
     /**
@@ -75,7 +82,7 @@ public interface IExecutorQuery<ME extends IExecutorQuery> extends ISqlPara ,ICh
      * <pre>User u = ...queryOne(User.class);</pre>
      */
     default <T> T queryOne(Class<T> tClass) {
-        return DBHolder.doDb(s->s.getBean(this,tClass, true));
+        return DBHolder.doDb(this, s->s.getBean(this,tClass, true));
     }
 
     /**
@@ -83,71 +90,71 @@ public interface IExecutorQuery<ME extends IExecutorQuery> extends ISqlPara ,ICh
      * <p>非严格模式：无结果返回 {@code null}；多条结果返回第一条。</p>
      */
     default <T> T queryFirst(Class<T> tClass) {
-        return DBHolder.doDb(s->s.getBean(this,tClass, false));
+        return DBHolder.doDb(this, s->s.getBean(this,tClass, false));
     }
 
     /** 查询列表并映射为指定 Bean 列表。 */
     default <T> List<T> queryList(Class<T> tClass) {
-        return DBHolder.doDb(s->s.getBeanList(this,tClass));
+        return DBHolder.doDb(this, s->s.getBeanList(this,tClass));
     }
 
     /** 分页查询并映射为指定 Bean 分页。 */
     default <T> Page<T> queryPage(Class<T> tClass) {
-        return DBHolder.doDb(s->s.getPage(this,tClass));
+        return DBHolder.doDb(this, s->s.getPage(this,tClass));
     }
 
 
     /** 使用调用方已经查询的总数分页，适用于特殊 SQL 或专门优化的统计。 */
     default Page<ResultMap> queryPage(long total) {
         if (total < 0) throw new IllegalArgumentException("总数不能小于零");
-        return DBHolder.doDb(s -> s.getPage(this, total));
+        return DBHolder.doDb(this, s -> s.getPage(this, total));
     }
 
     /** 使用显式总数分页并映射为指定 Bean。 */
     default <T> Page<T> queryPage(Class<T> tClass, long total) {
         if (total < 0) throw new IllegalArgumentException("总数不能小于零");
-        return DBHolder.doDb(s -> s.getPage(this, tClass, total));
+        return DBHolder.doDb(this, s -> s.getPage(this, tClass, total));
     }
     /** 查询单值字符串（通常 SELECT 单列单行）。 */
     default String queryStr() {
-        return DBHolder.doDb(s->s.getStr(this));
+        return DBHolder.doDb(this, s->s.getStr(this));
     }
 
     /** 查询字符串列表（单列多行）。 */
     default List<String> queryStrList() {
-        return DBHolder.doDb(s->s.getStrList(this));
+        return DBHolder.doDb(this, s->s.getStrList(this));
     }
 
     /** 查询单值 Long。 */
     default Long queryLong() {
-        return DBHolder.doDb(s->s.getLong(this));
+        return DBHolder.doDb(this, s->s.getLong(this));
     }
 
     /** 查询 Long 列表（单列多行）。 */
     default List<Long> queryLongList() {
-        return DBHolder.doDb(s->s.getLongList(this));
+        return DBHolder.doDb(this, s->s.getLongList(this));
     }
 
 
     /** 查询单值 Double。 */
     default Double queryDouble() {
-        return DBHolder.doDb(s->s.getDouble(this));
+        return DBHolder.doDb(this, s->s.getDouble(this));
     }
 
     /** 查询 Double 列表（单列多行）。 */
     default List<Double> queryDoubleList() {
-        return DBHolder.doDb(s->s.getDoubleList(this));
+        return DBHolder.doDb(this, s->s.getDoubleList(this));
     }
 
 
     /** 查询单值 Integer。 */
     default Integer queryInt() {
-        return DBHolder.doDb(s->s.getInt(this));
+        return DBHolder.doDb(this, s->s.getInt(this));
     }
 
     /** 查询 Integer 列表（单列多行）。 */
     default List<Integer> queryIntList() {
-        return DBHolder.doDb(s->s.getIntList(this));
+        return DBHolder.doDb(this, s->s.getIntList(this));
     }
 
     /**
@@ -155,6 +162,6 @@ public interface IExecutorQuery<ME extends IExecutorQuery> extends ISqlPara ,ICh
      * <pre>long n = ...count();</pre>
      */
     default long count() {
-        return DBHolder.doDb(s->s.getCnt(this));
+        return DBHolder.doDb(this, s->s.getCnt(this));
     }
 }

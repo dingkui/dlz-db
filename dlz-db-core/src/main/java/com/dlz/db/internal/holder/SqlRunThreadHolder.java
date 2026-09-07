@@ -83,4 +83,29 @@ public class SqlRunThreadHolder {
     public static void removeLogicDeleteSetting() {
         HOLDER_IgnoreLogicDelete.remove();
     }
-}
+    private static final ThreadLocal<Boolean> RUNNING = new ThreadLocal<>();
+
+    /** 嵌套执行恢复外层设置，最外层执行结束清理临时状态。 */
+    static final class QueryScope implements AutoCloseable {
+        private final Boolean previous = RUNNING.get();
+        private final IConvertorToFieldName field = HOLDER_ConvertorToFieldName.get();
+        private final INameConverter name = HOLDER_NameConvertor.get();
+        private final ITableColumnMapper table = HOLDER_TableColumnMapper.get();
+        QueryScope() { RUNNING.set(true); }
+        @Override public void close() {
+            if (previous == null) {
+                RUNNING.remove();
+                removeConvertorToFieldName();
+                removeColumnNameConvertor();
+                removeTableColumnMapper();
+            } else {
+                restore(HOLDER_ConvertorToFieldName, field);
+                restore(HOLDER_NameConvertor, name);
+                restore(HOLDER_TableColumnMapper, table);
+                RUNNING.set(previous);
+            }
+        }
+        private static <T> void restore(ThreadLocal<T> holder, T value) {
+            if (value == null) holder.remove(); else holder.set(value);
+        }
+    }}

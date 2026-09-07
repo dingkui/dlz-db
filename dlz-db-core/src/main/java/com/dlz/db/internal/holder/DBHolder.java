@@ -9,6 +9,10 @@ import com.dlz.db.internal.service.ICommService;
 import com.dlz.db.internal.service.impl.CommServiceImpl;
 import lombok.extern.slf4j.Slf4j;
 
+import com.dlz.db.internal.inf.IExecutorQuery;
+import com.dlz.db.internal.para.AParaTable;
+import com.dlz.db.internal.para.AParaPojo;
+import com.dlz.db.option.*;
 import javax.sql.DataSource;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -90,15 +94,23 @@ public class DBHolder {
     }
 
     public static <R> R doDb(Function<ICommService, R> s) {
-        try {
+        try (SqlRunThreadHolder.QueryScope scope = new SqlRunThreadHolder.QueryScope()) {
             return s.apply(getService());
-        } finally {
-            SqlRunThreadHolder.removeColumnNameConvertor();
-            SqlRunThreadHolder.removeConvertorToFieldName();
-            SqlRunThreadHolder.removeTableColumnMapper();
         }
     }
 
+    public static <R> R doDb(IExecutorQuery<?> query, Function<ICommService, R> action) {
+        return doDb(service -> {
+            DbOptions options = query.getDbOptions();
+            String table = query instanceof AParaTable ? ((AParaTable<?>) query).getTableName()
+                    : query instanceof AParaPojo ? ((AParaPojo<?, ?>) query).getTableName() : null;
+            if (table != null) options = DbPlugin.effectiveOptions(DbOperation.SELECT, table, options);
+            ConvertOption convert = options.get(ConvertOption.class);
+            if (convert == null) SqlRunThreadHolder.removeConvertorToFieldName();
+            else SqlRunThreadHolder.setConvertorToFieldName(convert.getConvertor());
+            return action.apply(service);
+        });
+    }
     public static <R> R doDao(Function<ISqlExecutor, R> s) {
         return s.apply(getSqlExecutor());
     }

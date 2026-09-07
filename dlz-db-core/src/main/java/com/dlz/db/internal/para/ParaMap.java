@@ -9,13 +9,14 @@ import com.dlz.db.internal.holder.PojoCache;
 import com.dlz.db.util.SqlUtil;
 import com.dlz.kit.fn.DlzFn;
 import com.dlz.kit.json.JSONMap;
+import com.dlz.db.option.*;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.io.Serializable;
 import java.util.Map;
 
-public class ParaMap<ME extends ParaMap> implements Serializable , ISqlPara, IChained<ME> {
+public class ParaMap<ME extends ParaMap> implements Serializable , ISqlPara, IChained<ME>, DbOptionAware {
     private static final long serialVersionUID = 8374167270612933157L;
     @Getter
     private final SqlItem sqlItem = new SqlItem();
@@ -25,6 +26,14 @@ public class ParaMap<ME extends ParaMap> implements Serializable , ISqlPara, ICh
 
     @Getter
     private final JSONMap para = new JSONMap();
+
+    @Getter
+    private DbOptions dbOptions = DbOptions.EMPTY;
+
+    public ME options(DbOptions options) {
+        this.dbOptions = options == null ? DbOptions.EMPTY : options;
+        return me();
+    }
 
     public ParaMap() {
     }

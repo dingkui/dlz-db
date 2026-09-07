@@ -63,8 +63,5 @@ public class TableQuery extends AQuery<TableQuery> implements ISqlPage<TableQuer
         }
         return this;
     }
-    public TableQuery convert(IConvertorToFieldName convertor) {
-        SqlRunThreadHolder.setConvertorToFieldName(convertor);
-        return this;
-    }
+
 }

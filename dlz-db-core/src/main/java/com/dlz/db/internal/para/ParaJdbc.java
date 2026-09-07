@@ -5,11 +5,12 @@ import com.dlz.db.model.Page;
 import com.dlz.db.internal.items.JdbcItem;
 import com.dlz.db.internal.items.SqlItem;
 import com.dlz.db.util.SqlUtil;
+import com.dlz.db.option.*;
 import lombok.Getter;
 
 import java.io.Serializable;
 
-public class ParaJdbc implements Serializable , ISqlPara{
+public class ParaJdbc implements Serializable , ISqlPara, DbOptionAware{
     private static final long serialVersionUID = 8374167270612933157L;
     @Getter
     private final SqlItem sqlItem = new SqlItem();
@@ -21,6 +22,13 @@ public class ParaJdbc implements Serializable , ISqlPara{
     }
     @Getter
     private final Object[] paras;
+    @Getter
+    private DbOptions dbOptions = DbOptions.EMPTY;
+    public ParaJdbc options(DbOptions options) {
+        this.dbOptions = options == null ? DbOptions.EMPTY : options;
+        return this;
+    }
+
     public ParaJdbc(String sql,Object[] paras) {
         sqlItem.setSqlDeal(sql);
         this.paras = paras;

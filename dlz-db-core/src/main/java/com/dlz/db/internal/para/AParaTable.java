@@ -17,7 +17,7 @@ public abstract class AParaTable<T extends AParaTable> extends ParaMap<T>
     private static final long serialVersionUID = 8374167270612933157L;
     private final String tableName;
     private transient volatile TableInfo tableInfo;
-    private DbOptions dbOptions = DbOptions.EMPTY;
+
 
     protected AParaTable(String tableName) {
         DbConvertUtil.validateDbName(tableName,"表名");
@@ -25,16 +25,6 @@ public abstract class AParaTable<T extends AParaTable> extends ParaMap<T>
     }
     public String getTableName() {
         return tableName;
-    }
-
-    public T options(DbOptions options) {
-        this.dbOptions = options == null ? DbOptions.EMPTY : options;
-        return me();
-    }
-
-    @Override
-    public final DbOptions getDbOptions() {
-        return dbOptions;
     }
 
     /**

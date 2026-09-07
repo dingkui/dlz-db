@@ -17,6 +17,11 @@ import java.io.Serializable;
 @Slf4j
 public class JdbcSelect extends ParaJdbc implements Serializable, ISqlPara, ISqlPage<JdbcSelect>, IExecutorQuery<JdbcSelect> {
     private static final long serialVersionUID = 8374167270612933157L;
+    @Override public JdbcSelect options(com.dlz.db.option.DbOptions options) {
+        super.options(options);
+        return this;
+    }
+
     public JdbcSelect(String sql, Object... paras) {
         super(sql, paras);
     }

@@ -31,8 +31,5 @@ public class SqlQuery extends ParaMap<SqlQuery> implements ISqlPage<SqlQuery>, I
         }
         return this;
     }
-    public SqlQuery convert(IConvertorToFieldName convertor) {
-        SqlRunThreadHolder.setConvertorToFieldName(convertor);
-        return this;
-    }
+
 }

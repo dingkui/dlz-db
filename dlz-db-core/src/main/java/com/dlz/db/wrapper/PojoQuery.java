@@ -28,6 +28,11 @@ public class PojoQuery<T> extends APojoQuery<PojoQuery<T>, T, TableQuery> implem
         ICondAddByLambda<PojoQuery<T>, T>,
         ISqlPage<PojoQuery<T>>,
         IExecutorQuery<PojoQuery<T>> {
+    @Override public PojoQuery<T> options(com.dlz.db.option.DbOptions options) {
+        super.options(options);
+        return this;
+    }
+
     public PojoQuery(Class<T> beanClass) {
         super(beanClass);
         setPm(new TableQuery(getTableName()));
@@ -113,7 +118,7 @@ public class PojoQuery<T> extends APojoQuery<PojoQuery<T>, T, TableQuery> implem
         return this;
     }
     public T queryBean() {
-        return DBHolder.doDb(s -> s.getBean(this, true));
+        return DBHolder.doDb(this, s -> s.getBean(this, true));
     }
 
     /**
@@ -121,15 +126,15 @@ public class PojoQuery<T> extends APojoQuery<PojoQuery<T>, T, TableQuery> implem
      * <p>非严格模式：无结果返回 {@code null}；多条结果返回第一条。</p>
      */
     public T queryFirstBean() {
-        return DBHolder.doDb(s -> s.getBean(this, false));
+        return DBHolder.doDb(this, s -> s.getBean(this, false));
     }
 
     public List<T> queryBeanList() {
-        return DBHolder.doDb(s -> s.getBeanList(this));
+        return DBHolder.doDb(this, s -> s.getBeanList(this));
     }
 
     public Page<T> queryBeanPage() {
-        return DBHolder.doDb(s -> s.getPage(this, this.getBeanClass()));
+        return DBHolder.doDb(this, s -> s.getPage(this, this.getBeanClass()));
     }
 
     @SuppressWarnings("unchecked")
