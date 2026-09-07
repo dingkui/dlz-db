@@ -102,7 +102,7 @@ public class SqlUtil {
         }
         StringBuilder sbRunSql = new StringBuilder();
         int beginIndex = 0;
-        Matcher mat = PATTERN_PARA.matcher(jdbcSql);
+        Matcher mat = PATTERN_PARA.matcher(com.dlz.db.internal.sql.SqlText.code(jdbcSql, true));
         int index = 0;
         while (mat.find()) {
             if (index >= paraList.length) {
@@ -119,7 +119,7 @@ public class SqlUtil {
             } else if (jdbcParaItem instanceof TemporalAccessor) {
                 sbRunSql.append("'").append(DateUtil.DATETIME.format((TemporalAccessor) jdbcParaItem)).append("'");
             } else if (jdbcParaItem == null) {
-                sbRunSql.append("'null'");
+                sbRunSql.append("NULL");
             } else {
                 sbRunSql.append("'")
                         .append(ValUtil.toStr(jdbcParaItem).replace("'", "''"))

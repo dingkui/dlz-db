@@ -66,6 +66,8 @@ public class DbLogUtil {
                         log.info(msg.apply(l, result));
                     }
                 }
+            } catch (Exception | LinkageError ignored) {
+                // 诊断失败不能改变 SQL 执行结果，也不能覆盖数据库原始异常。
             }
         }
     }
