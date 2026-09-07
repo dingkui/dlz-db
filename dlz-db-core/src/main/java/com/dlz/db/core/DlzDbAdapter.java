@@ -52,9 +52,7 @@ public class DlzDbAdapter{
                     final ISqlExecutor sqlExecutor1 = sqlExecutorMaker.get();
                     DbLogUtil.init(sqlConfig);
 
-                    SqlHolder.init();
-
-                    SqlHolder.loadDbSql(sqlExecutor1, sqlConfig);
+                    SqlHolder.init(sqlExecutor1, sqlConfig);
                     this.sqlExecutor = sqlExecutor1;
                     // 自动更新数据库结构
                     if (sqlConfig.getHelper().isAutoUpdate()) {

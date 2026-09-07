@@ -131,6 +131,11 @@ public class DlzResourceLoader {
      * jar:jar:file:.../app.jar!/BOOT-INF/lib/lib.jar!/path 格式无法通过 {@link URL#openStream()} 直接打开，
      * 回退到通过 {@link ClassLoader#getResourceAsStream(String)} 加载。
      */
+    public static InputStream openResourceStream(URL url) throws IOException {
+        InputStream stream = tryOpenResourceStream(url);
+        if (stream == null) throw new IOException("打开资源失败：" + url);
+        return stream;
+    }
     private static InputStream tryOpenResourceStream(URL url) {
         try {
             return url.openStream();

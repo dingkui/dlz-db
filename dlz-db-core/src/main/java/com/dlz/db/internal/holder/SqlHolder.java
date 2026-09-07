@@ -1,203 +1,169 @@
 package com.dlz.db.internal.holder;
 
+import com.dlz.db.DB;
+import com.dlz.db.core.DlzDbProperties;
+import com.dlz.db.core.ISqlExecutor;
 import com.dlz.db.dialect.DialectRegistry;
 import com.dlz.db.exception.DbException;
-import com.dlz.db.DB;
 import com.dlz.db.model.ResultMap;
 import com.dlz.db.util.DlzResourceLoader;
-import com.dlz.kit.util.ExceptionUtils;
-import lombok.extern.slf4j.Slf4j;
-
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-import org.w3c.dom.Node;
-import org.w3c.dom.NodeList;
-import org.xml.sax.SAXException;
-
-import javax.xml.parsers.DocumentBuilder;
+import org.w3c.dom.*;
 import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.parsers.ParserConfigurationException;
-import java.io.IOException;
 import java.io.InputStream;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.net.URL;
+import java.util.*;
 
-
-/**
- * 数据库配置信息
- *
- * @author dingkui 2011-08-12 v1.0
- * history dingkui 2012-05-07 v1.1
- * 修改sql文件路径取得方式，以便执行init时可以刷新内存
- */
-@Slf4j
+/** 预设 SQL 注册与加载；完整构建后发布，读取始终使用一个快照。 */
 public class SqlHolder {
-    // 通用的sql
-    static final Map<String, String> m_comm_sql = new ConcurrentHashMap<>();
-    // 方言sql
-    static final Map<String, Map<String, String>> m_dialect_sql = new ConcurrentHashMap<>();
-    private static boolean initIng = false;
-    public static void init() {
-        load();
+    private static volatile SqlCache cache = new SqlCache();
+
+    /** 快照发布后不再修改内部集合，写入在类锁下复制后替换。 */
+    private static final class SqlCache {
+        final Map<String, String> common = new HashMap<>();
+        final Map<String, Map<String, String>> dialects = new HashMap<>();
+        SqlCache() { }
+        SqlCache(SqlCache source) {
+            common.putAll(source.common);
+            source.dialects.forEach((key, value) -> dialects.put(key, new HashMap<>(value)));
+        }
     }
 
-    private static void readSqlXml(InputStream is) {
-        try {
-            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-            // 禁用外部实体，防 XXE
-            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-            factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
-            factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
-            DocumentBuilder builder = factory.newDocumentBuilder();
-            Document doc = builder.parse(is);
-            Element root = doc.getDocumentElement();
-            NodeList children = root.getChildNodes();
-            for (int i = 0; i < children.getLength(); i++) {
-                Node node = children.item(i);
-                if (node.getNodeType() != Node.ELEMENT_NODE) {
-                    continue;
-                }
+    public static synchronized void init() {
+        SqlCache next = new SqlCache(cache);
+        load(next, DBHolder.getSqlConfig());
+        cache = next;
+    }
+
+    /** 初始化时使用正在创建的执行器，文件和数据库配置一起发布。 */
+    public static synchronized void init(ISqlExecutor executor, DlzDbProperties properties) {
+        SqlCache next = new SqlCache(cache);
+        load(next, properties);
+        loadDbSql(next, executor, properties);
+        cache = next;
+    }
+
+    private static void readSqlXml(SqlCache target, InputStream stream) throws Exception {
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+        factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+        Document document = factory.newDocumentBuilder().parse(stream);
+        NodeList children = document.getDocumentElement().getChildNodes();
+        for (int i = 0; i < children.getLength(); i++) {
+            Node node = children.item(i);
+            if (node.getNodeType() == Node.ELEMENT_NODE) {
                 Element sql = (Element) node;
-                addSqlSetting(sql.getAttribute("sqlId"), node.getTextContent(), false);
-            }
-        } catch (ParserConfigurationException | SAXException e) {
-            log.error(ExceptionUtils.getStackTrace(" 文件读取异常！", e));
-        } catch (IOException e) {
-            log.error(ExceptionUtils.getStackTrace(" 文件读取异常！", e));
-        } finally {
-            if (is != null) {
-                try {
-                    is.close();
-                } catch (IOException e) {
-                    log.error(ExceptionUtils.getStackTrace(" 文件关闭异常！",e));
-                }
+                addSqlSetting(target, sql.getAttribute("sqlId"), sql.getTextContent(), false);
             }
         }
     }
-    public static void addSqlSetting(String sqlId,String sqlStr,boolean force){
-        String sqlDB = sqlId.substring(sqlId.lastIndexOf(".")+1);
-        String dialectId = normalizeDialectId(sqlDB);
-        Map<String, String> m_sqlList = dialectId == null ? null
-                : m_dialect_sql.computeIfAbsent(dialectId, key -> new ConcurrentHashMap<>());
-        if(m_sqlList!=null){
-            //表示带数据库，key中删除数据库标记
-            sqlId = sqlId.substring(0, sqlId.length() - sqlDB.length() -1);
-        }else{
-            m_sqlList = m_comm_sql;
-        }
 
-        if(sqlId==null||sqlStr==null){
-            return;
-        }
-        if(!force && m_sqlList.containsKey(sqlId)){
-            return;
-        }
-        sqlStr = clearSql(sqlStr);
-        m_sqlList.put(sqlId, sqlStr);
-        if (log.isDebugEnabled()){
-            log.debug(sqlId + ":" + sqlStr);
-        }
+    public static synchronized void addSqlSetting(String sqlId, String sql, boolean force) {
+        if (sqlId == null || sql == null) return;
+        SqlCache next = new SqlCache(cache);
+        addSqlSetting(next, sqlId, sql, force);
+        cache = next;
     }
 
-    private static void loadResources(String path) throws Exception {
-        InputStream[] inputStreams =  DlzResourceLoader.getResourceStreams("classpath*:sql/" + path + ".sql");
-        for (InputStream is : inputStreams) {
-            if (log.isDebugEnabled()){
-                log.debug("Loading SQL resource: " + path);
+    private static void addSqlSetting(SqlCache target, String sqlId, String sql, boolean force) {
+        if (sqlId == null || sqlId.trim().isEmpty() || sql == null) {
+            throw new DbException("预设 SQL 的标识和内容不能为空", 1002);
+        }
+        String suffix = sqlId.substring(sqlId.lastIndexOf('.') + 1);
+        String dialect = normalizeDialectId(suffix);
+        Map<String, String> values = target.common;
+        if (dialect != null) {
+            values = target.dialects.computeIfAbsent(dialect, key -> new HashMap<>());
+            sqlId = sqlId.substring(0, sqlId.length() - suffix.length() - 1);
+        }
+        String compact = clearSql(sql);
+        if (force) values.put(sqlId, compact);
+        else values.putIfAbsent(sqlId, compact);
+    }
+
+    private static void loadResources(SqlCache target, String path) throws Exception {
+        for (URL url : DlzResourceLoader.getResources("classpath*:sql/" + path + ".sql")) {
+            // 逐个打开并关闭；任何资源打开或解析失败都不发布半份配置。
+            try (InputStream stream = DlzResourceLoader.openResourceStream(url)) {
+                readSqlXml(target, stream);
+            } catch (Exception e) {
+                throw new DbException("加载预设 SQL 失败：" + url, 1002, e);
             }
-            readSqlXml(is);
         }
     }
 
     private static String sql(String key) {
-        Map<String, String> m_sqlList = m_dialect_sql.computeIfAbsent(
-                DB.ds.getDialect().id(), dialectKey -> new ConcurrentHashMap<>());
-        final String sql = m_sqlList.get(key);
-        if(sql!=null){
-            return sql;
-        }
-
-        return m_comm_sql.get(key);
+        SqlCache snapshot = cache;
+        Map<String, String> values = snapshot.dialects.get(DB.ds.getDialect().id());
+        String sql = values == null ? null : values.get(key);
+        return sql == null ? snapshot.common.get(key) : sql;
     }
 
-    private static void load() {
-        if (initIng) {
-            return;
-        }
-        initIng = true;
-
+    private static void load(SqlCache target, DlzDbProperties properties) {
         try {
-            loadResources("framework/*");
-            loadResources("sys/*");
-        }catch (Exception e){
-            log.error(ExceptionUtils.getStackTrace(e));
-        }
-        DBHolder.getSqlConfig().getSqllist().forEach(name->{
-            try {
-                loadResources(name);
-            } catch (Exception e) {
-                log.error(ExceptionUtils.getStackTrace(e));
-            }
-        });
-        initIng = false;
-    }
-
-    public static void loadDbSql(){
-        if (DBHolder.getSqlConfig().isUseDbSql()) {
-            loadDbSql(DBHolder.getSqlExecutor(), DBHolder.getSqlConfig());
+            loadResources(target, "framework/*");
+            loadResources(target, "sys/*");
+            for (String path : properties.getSqllist()) loadResources(target, path);
+        } catch (DbException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new DbException("加载预设 SQL 失败", 1002, e);
         }
     }
 
-    /** 初始化阶段直接使用已创建的执行器，避免重新进入全局初始化。 */
-    public static void loadDbSql(com.dlz.db.core.ISqlExecutor executor, com.dlz.db.core.DlzDbProperties properties){
-        if(properties.isUseDbSql()){
-            String sql = clearSql(properties.getSql());
-            try {
-                List<ResultMap> mapList = executor.getList(sql);
-                mapList.forEach(item->addSqlSetting("key."+item.getStr("k"),item.getStr("s"),true));
-            }catch (Exception e){
-                log.error(ExceptionUtils.getStackTrace(e));
-                log.warn("取得数据库配置无效：sql="+sql);
-                throw e;
+    public static void loadDbSql() {
+        DlzDbProperties properties = DBHolder.getSqlConfig();
+        if (properties.isUseDbSql()) loadDbSql(DBHolder.getSqlExecutor(), properties);
+    }
+
+    public static synchronized void loadDbSql(ISqlExecutor executor, DlzDbProperties properties) {
+        if (!properties.isUseDbSql()) return;
+        SqlCache next = new SqlCache(cache);
+        loadDbSql(next, executor, properties);
+        cache = next;
+    }
+
+    private static void loadDbSql(SqlCache target, ISqlExecutor executor, DlzDbProperties properties) {
+        if (!properties.isUseDbSql()) return;
+        for (ResultMap item : executor.getList(clearSql(properties.getSql()))) {
+            String key = item.getStr("k");
+            String sql = item.getStr("s");
+            if (key == null || key.trim().isEmpty() || sql == null) {
+                throw new DbException("数据库预设 SQL 缺少 k 或 s", 1002);
             }
+            addSqlSetting(target, "key." + key, sql, true);
         }
     }
 
     public static void reLoad() {
-        m_comm_sql.clear();
-        m_dialect_sql.values().forEach(Map::clear);
-        load();
-        loadDbSql();
-    }
-    private static String normalizeDialectId(String suffix) {
-        if (suffix == null || suffix.trim().isEmpty()) {
-            return null;
+        DlzDbProperties properties = DBHolder.getSqlConfig();
+        // 先取得执行器，避免与初始化的类锁形成反向等待。
+        ISqlExecutor executor = properties.isUseDbSql() ? DBHolder.getSqlExecutor() : null;
+        synchronized (SqlHolder.class) {
+            SqlCache next = new SqlCache();
+            load(next, properties);
+            loadDbSql(next, executor, properties);
+            cache = next;
         }
+    }
+
+    private static String normalizeDialectId(String suffix) {
+        if (suffix == null || suffix.trim().isEmpty()) return null;
         String normalized = suffix.startsWith("_") ? suffix.substring(1) : suffix;
         return DialectRegistry.contains(normalized) ? normalized.toLowerCase(Locale.ROOT) : null;
     }
 
-    private static String clearSql(String sqlStr){
-        return com.dlz.db.internal.sql.SqlText.compact(sqlStr);
+    private static String clearSql(String sql) {
+        return com.dlz.db.internal.sql.SqlText.compact(sql);
     }
 
     public static String getSql(String key) {
-        if (key == null) {
-            throw new DbException("输入的sql为空！", 1002);
-        }
+        if (key == null) throw new DbException("输入的sql为空！", 1002);
         String keyword = com.dlz.db.internal.sql.SqlText.firstKeyword(key);
-        if (java.util.Arrays.asList("SELECT", "UPDATE", "DELETE", "INSERT", "WITH").contains(keyword)) {
-            return key;
-        }
-        if (!key.startsWith("key.")) {
-            throw new DbException("sqlKey格式无效:" + key, 1002);
-        }
+        if (Arrays.asList("SELECT", "UPDATE", "DELETE", "INSERT", "WITH").contains(keyword)) return key;
+        if (!key.startsWith("key.")) throw new DbException("sqlKey格式无效:" + key, 1002);
         String sql = sql(key);
-        if (sql == null) {
-            throw new DbException("sqlKey未配置：" + key, 1002);
-        }
+        if (sql == null) throw new DbException("sqlKey未配置：" + key, 1002);
         return sql;
     }
 }
