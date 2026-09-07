@@ -11,10 +11,7 @@ import javax.sql.DataSource;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * 测试用 SQLite 数据库提供者 - 使用真实 SQLite 数据库
- * 用于单元测试，提供真实的数据库连接
- */
+/** 持有框架适配工厂，按需初始化数据源、执行器和预设 SQL。 */
 @Slf4j
 public class DlzDbAdapter{
     private volatile ISqlExecutor sqlExecutor;

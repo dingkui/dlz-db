@@ -21,12 +21,7 @@ import java.util.Locale;
 
 /**
  * SQL 执行器抽象：DLZ-DB 核心对 JDBC 操作的顶层接口。
- * <p>实现类由各 starter 提供：
- * <ul>
- *   <li>Spring Boot：基于 {@code JdbcTemplate}（{@code com.dlz.db.spring.SpringSqlExecutor}）</li>
- *   <li>Solon：基于自研 {@code SimpleJdbc}（规划中）</li>
- * </ul>
- * </p>
+ * <p>默认方法负责 JDBC 语句执行；原生、Spring 与 Solon 适配器提供连接和事务资源管理。</p>
  * <p>用户通常无需直接使用，而是通过 {@code DB.pojo} / {@code DB.jdbc} / {@code DB.sql} 等上层 API 访问。</p>
  *
  * @author dingkui
@@ -179,30 +174,4 @@ public interface ISqlExecutor {
         }
     }
 
-//    /**
-//     * 统一的 SQL 执行包装：日志、耗时、异常转换。
-//     *
-//     * @param s   真实执行逻辑
-//     * @param msg 日志消息生成器（耗时 + 结果 -> 消息）
-//     */
-//    default <T> T doDb(Supplier<T> s, DlzFn2<Long, T, String> msg) {
-//        if (msg == null) {
-//            return s.get();
-//        }
-//        long t = System.currentTimeMillis();
-//        T re = null;
-//        Exception err = null;
-//        try {
-//            re = s.get();
-//            return re;
-//        } catch (Exception e) {
-//            err = e;
-//            if (e instanceof DbException) {
-//                throw e;
-//            }
-//            throw new DbException("sql执行错误:", 1001);
-//        } finally {
-//            DbLogUtil.logInfo(msg, t, re, err);
-//        }
-//    }
 }

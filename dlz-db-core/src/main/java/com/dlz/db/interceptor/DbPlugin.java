@@ -56,7 +56,7 @@ public class DbPlugin {
      * 获取已注册的拦截器列表（只读视图）。
      */
     public static List<SqlBuildInterceptor> getInterceptors() {
-        return interceptors;
+        return java.util.Collections.unmodifiableList(interceptors);
     }
 
     /**

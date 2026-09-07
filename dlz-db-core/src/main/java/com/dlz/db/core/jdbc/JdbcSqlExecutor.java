@@ -10,7 +10,7 @@ import javax.sql.DataSource;
 import java.sql.Connection;
 
 /**
- * SQLite SQL 执行器 - 基于真实 JDBC 连接
+ * 原生 JDBC 执行器，复用当前事务连接并关闭独立查询连接
  */
 @Slf4j
 public class JdbcSqlExecutor implements ISqlExecutor {
