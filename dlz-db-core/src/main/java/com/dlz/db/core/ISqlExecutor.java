@@ -90,14 +90,18 @@ public interface ISqlExecutor {
 // ============== 默认工具方法 ==============
 
     default ResultMap getOne(String sql, boolean checkOne, Object... args) {
-        List<ResultMap> list = getList(sql, args);
-        if (list.isEmpty()) {
-            return null;
-        }
-        if (checkOne && list.size() > 1) {
-            throw new NonUniqueResultException("查询结果为多条");
-        }
-        return list.get(0);
+        return doDb(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                NativeSqlUtil.bindArgs(ps, args);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) return null;
+                    ResultMap result = DB.ds.getRowMapper().mapRow(rs, 0);
+                    // 严格单条只需检查第二条，不必读取或映射剩余结果。
+                    if (checkOne && rs.next()) throw new NonUniqueResultException("查询结果为多条");
+                    return result;
+                }
+            }
+        }, (t, r) -> DbLogUtil.generateSqlMessage(t, r, "getOne", sql, args));
     }
 
     default <T> T getFirstColumn(String sql, Class<T> requiredType, Object... args) {
