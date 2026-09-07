@@ -21,7 +21,7 @@ public class SpringTxExecutorAdapter implements ITxExecutor {
 
     @Override public <T> T execute(Supplier<T> task) {
         // 即使已有事务也必须进入模板，内层失败才能标记外层回滚。
-        return transaction.execute(status -> task.get());
+        return transaction.execute(status -> runInExisting(task));
     }
 
     @Override public <T> T runNewTransaction(DataSource source, Supplier<T> task) {
