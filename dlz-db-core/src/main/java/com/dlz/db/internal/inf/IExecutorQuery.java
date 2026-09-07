@@ -97,6 +97,17 @@ public interface IExecutorQuery<ME extends IExecutorQuery> extends ISqlPara ,ICh
     }
 
 
+    /** 使用调用方已经查询的总数分页，适用于特殊 SQL 或专门优化的统计。 */
+    default Page<ResultMap> queryPage(long total) {
+        if (total < 0) throw new IllegalArgumentException("总数不能小于零");
+        return DBHolder.doDb(s -> s.getPage(this, total));
+    }
+
+    /** 使用显式总数分页并映射为指定 Bean。 */
+    default <T> Page<T> queryPage(Class<T> tClass, long total) {
+        if (total < 0) throw new IllegalArgumentException("总数不能小于零");
+        return DBHolder.doDb(s -> s.getPage(this, tClass, total));
+    }
     /** 查询单值字符串（通常 SELECT 单列单行）。 */
     default String queryStr() {
         return DBHolder.doDb(s->s.getStr(this));

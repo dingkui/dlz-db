@@ -60,6 +60,6 @@ public class LogicDeleteTest extends BaseDBTest {
     @Test
     public void physical_delete() {
         DB.pojo.deleteWrapper(User.class).ignoreLogicDelete(true).eq(User::getName, "deleted_user").execute();
-        assertEquals(0, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "deleted_user").count());
+        assertEquals(0, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "deleted_user").queryLong());
     }
 }

@@ -94,20 +94,20 @@ class SqlUtilTest extends BaseDBTest {
     @Test
     @DisplayName("getCntSql - 基本转换")
     void testGetCntSql_Basic() {
-        assertEquals("SELECT COUNT(*) FROM user WHERE id = 1",
+        assertEquals("SELECT COUNT(*) FROM (SELECT * FROM user WHERE id = 1) dlz_count",
                 SqlUtil.getCntSql("SELECT * FROM user WHERE id = 1"));
     }
 
     @Test
     @DisplayName("getCntSql - 大写 SQL")
     void testGetCntSql_UpperCase() {
-        assertEquals("SELECT COUNT(*) FROM user", SqlUtil.getCntSql("SELECT * FROM user"));
+        assertEquals("SELECT COUNT(*) FROM (SELECT * FROM user) dlz_count", SqlUtil.getCntSql("SELECT * FROM user"));
     }
 
     @Test
-    @DisplayName("getCntSql - 无 FROM 抛异常")
+    @DisplayName("getCntSql - 无 FROM 的单行查询")
     void testGetCntSql_NoFrom() {
-        assertThrows(Exception.class, () -> SqlUtil.getCntSql("SELECT 1"));
+        assertEquals("SELECT COUNT(*) FROM (SELECT 1) dlz_count", SqlUtil.getCntSql("SELECT 1"));
     }
 
     // ==================== getSqlInStr ====================
@@ -297,7 +297,7 @@ class SqlUtilTest extends BaseDBTest {
         ParaJdbc pj = new ParaJdbc("SELECT * FROM user WHERE id = ?", new Object[]{1});
         JdbcItem item = SqlUtil.dealJdbc(pj, 2);
         assertNotNull(item);
-        assertEquals("SELECT COUNT(*) FROM user WHERE id = ?", item.sql);
+        assertEquals("SELECT COUNT(*) FROM (SELECT * FROM user WHERE id = ?) dlz_count", item.sql);
     }
 
     @Test

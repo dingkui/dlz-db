@@ -158,9 +158,9 @@ public class OptionPointMechanismTest extends BaseDBTest {
         assertEquals(1, affected);
         // 行未物理删除，仅标记 deleted=1
         assertEquals(1, DB.jdbc.selectWrapper(
-                "SELECT COUNT(*) FROM user WHERE name=? AND deleted=1", name).count());
+                "SELECT COUNT(*) FROM user WHERE name=? AND deleted=1", name).queryLong());
         assertEquals(0, DB.jdbc.selectWrapper(
-                "SELECT COUNT(*) FROM user WHERE name=? AND deleted=0", name).count());
+                "SELECT COUNT(*) FROM user WHERE name=? AND deleted=0", name).queryLong());
     }
 
     // ==================== 测试用 Option / 拦截器 ====================

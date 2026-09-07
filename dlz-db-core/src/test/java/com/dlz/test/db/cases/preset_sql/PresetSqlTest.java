@@ -49,13 +49,13 @@ public class PresetSqlTest extends BaseDBTest {
     public void sql_insert() {
         DB.sql.execute("INSERT INTO user(name,age,status,deleted ) VALUES(#{name},#{age},#{status},#{isdel})",
                 new JSONMap("name", "sql_ins", "age", 11, "status", "1","isdel", 0));
-        assertEquals(1, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "sql_ins").count());
+        assertEquals(1, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "sql_ins").queryLong());
     }
 
     @Test
     public void sql_delete() {
         DB.sql.execute("DELETE FROM user WHERE name=#{name}",new JSONMap("name", "alice"));
-        assertEquals(0, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "alice").count());
+        assertEquals(0, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "alice").queryLong());
     }
 
     @Test
@@ -77,7 +77,7 @@ public class PresetSqlTest extends BaseDBTest {
     @Test
     public void sql_count() {
         long cnt = DB.sql.selectWrapper("SELECT COUNT(*) FROM user WHERE status=#{status}")
-                .addPara("status", "1").count();
+                .addPara("status", "1").queryLong();
         assertEquals(2, cnt);
     }
 }

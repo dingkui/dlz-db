@@ -35,7 +35,7 @@ public class SolonSmokeTest extends BaseDBTest {
         DB.tx.run(() -> {
             DB.jdbc.execute("INSERT INTO smoke(name) VALUES(?)", "alice");
         });
-        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) c FROM smoke where name=?", "alice").count();
+        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) c FROM smoke where name=?", "alice").queryLong();
         Assertions.assertEquals(1, count);
     }
 
@@ -51,7 +51,7 @@ public class SolonSmokeTest extends BaseDBTest {
         } catch (Exception ignore) {
             // 预期
         }
-        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) c FROM smoke where name=?", "bob").count();
+        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) c FROM smoke where name=?", "bob").queryLong();
         Assertions.assertEquals(0, count, "异常应触发回滚");
     }
 
@@ -76,7 +76,7 @@ public class SolonSmokeTest extends BaseDBTest {
         } catch (Exception e) {
             log.info("Caught expected exception: {}", e.getMessage());
         }
-        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) c FROM smoke where name LIKE 's1_d1_in%'").count();
+        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) c FROM smoke where name LIKE 's1_d1_in%'").queryLong();
         Assertions.assertEquals(0, count, "Solon外层事务应捕获内层异常并整体回滚");
     }
 
@@ -98,7 +98,7 @@ public class SolonSmokeTest extends BaseDBTest {
         } catch (Exception e) {
             log.info("Caught expected exception: {}", e.getMessage());
         }
-        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) c FROM smoke where name LIKE 's1_d1_out%'").count();
+        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) c FROM smoke where name LIKE 's1_d1_out%'").queryLong();
         Assertions.assertEquals(0, count, "Solon外层异常应导致整体回滚");
     }
 
@@ -121,7 +121,7 @@ public class SolonSmokeTest extends BaseDBTest {
         } catch (Exception e) {
             log.info("Caught expected exception: {}", e.getMessage());
         }
-        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) c FROM smoke where name LIKE 'd1_s1_in%'").count();
+        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) c FROM smoke where name LIKE 'd1_s1_in%'").queryLong();
         Assertions.assertEquals(0, count, "DLZ外层事务应捕获内层异常并整体回滚");
     }
 
@@ -143,7 +143,7 @@ public class SolonSmokeTest extends BaseDBTest {
         } catch (Exception e) {
             log.info("Caught expected exception: {}", e.getMessage());
         }
-        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) c FROM smoke where name LIKE 'd1_s1_out%'").count();
+        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) c FROM smoke where name LIKE 'd1_s1_out%'").queryLong();
         Assertions.assertEquals(0, count, "DLZ外层异常应导致整体回滚");
     }
 
@@ -387,7 +387,7 @@ public class SolonSmokeTest extends BaseDBTest {
             // 这里只是演示用法，实际需要根据配置的多数据源来测试
         });
 
-        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) c FROM smoke where name=?", "tx_default").count();
+        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) c FROM smoke where name=?", "tx_default").queryLong();
         // 验证数据已提交
         Assertions.assertEquals(1, count, "事务提交后应能查到数据");
     }
@@ -431,10 +431,10 @@ public class SolonSmokeTest extends BaseDBTest {
 
         long outerCount = DB.jdbc.selectWrapper(
                 "SELECT COUNT(*) c FROM smoke where name=?", "outer_tx"
-        ).count();
+        ).queryLong();
         long innerCount = DB.jdbc.selectWrapper(
                 "SELECT COUNT(*) c FROM smoke where name=?", "inner_tx"
-        ).count();
+        ).queryLong();
         
         Assertions.assertEquals(1, outerCount, "外层事务数据应提交");
         Assertions.assertEquals(1, innerCount, "内层事务数据应提交");

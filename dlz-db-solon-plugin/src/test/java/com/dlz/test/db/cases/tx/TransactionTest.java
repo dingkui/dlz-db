@@ -30,7 +30,7 @@ public class TransactionTest extends BaseDBTest {
     @Test
     public void tx_commit() {
         DB.tx.run(() -> DB.jdbc.execute("INSERT INTO user(name,age,status,deleted) VALUES(?,?,?,?)", "tx_c", 10, "1", 0));
-        assertEquals(1, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "tx_c").count());
+        assertEquals(1, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "tx_c").queryLong());
     }
 
     @Test
@@ -42,7 +42,7 @@ public class TransactionTest extends BaseDBTest {
             });
             fail("should throw");
         } catch (Exception ignore) {}
-        assertEquals(0, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "tx_r").count());
+        assertEquals(0, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "tx_r").queryLong());
     }
 
     @Test
@@ -52,7 +52,7 @@ public class TransactionTest extends BaseDBTest {
             return 42;
         });
         assertEquals(Integer.valueOf(42), result);
-        assertEquals(1, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "tx_ret").count());
+        assertEquals(1, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "tx_ret").queryLong());
     }
 
     @Test
@@ -61,8 +61,8 @@ public class TransactionTest extends BaseDBTest {
             DB.jdbc.execute("INSERT INTO user(name,age,status,deleted) VALUES(?,?,?,?)", "outer", 10, "1", 0);
             DB.tx.run(() -> DB.jdbc.execute("INSERT INTO user(name,age,status,deleted) VALUES(?,?,?,?)", "inner", 20, "1", 0));
         });
-        assertEquals(1, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "outer").count());
-        assertEquals(1, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "inner").count());
+        assertEquals(1, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "outer").queryLong());
+        assertEquals(1, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "inner").queryLong());
     }
 
     @Test
@@ -77,8 +77,8 @@ public class TransactionTest extends BaseDBTest {
             });
             fail("should throw");
         } catch (Exception ignore) {}
-        assertEquals(0, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "outer_ok").count());
-        assertEquals(0, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "inner_fail").count());
+        assertEquals(0, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "outer_ok").queryLong());
+        assertEquals(0, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name=?", "inner_fail").queryLong());
     }
 
     @Test
@@ -88,6 +88,6 @@ public class TransactionTest extends BaseDBTest {
             DB.jdbc.execute("INSERT INTO user(name,age,status,deleted) VALUES(?,?,?,?)", "tx_m2", 20, "1", 0);
             DB.jdbc.execute("INSERT INTO user(name,age,status,deleted) VALUES(?,?,?,?)", "tx_m3", 30, "1", 0);
         });
-        assertEquals(3, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name LIKE 'tx_%'").count());
+        assertEquals(3, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM user WHERE name LIKE 'tx_%'").queryLong());
     }
 }

@@ -67,7 +67,7 @@ public class SpringTransactionIntegrationTest extends BaseDBTest {
         log.info("已创建新的 tx_test_user 表");
 
         // 验证表为空
-        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").count();
+        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").queryLong();
         assertEquals(0, count, "测试开始时表应该为空");
         log.info("验证通过：表为空，记录数 = 0");
     }
@@ -169,7 +169,7 @@ public class SpringTransactionIntegrationTest extends BaseDBTest {
         }
 
         // 验证两层的数据都已回滚
-        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").count();
+        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").queryLong();
         assertEquals(0, count, "两层事务的数据都应该被回滚");
         log.info("验证通过：记录数 = 0，两层事务都已回滚");
 
@@ -211,7 +211,7 @@ public class SpringTransactionIntegrationTest extends BaseDBTest {
         }
 
         // 验证两层的数据都已回滚
-        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").count();
+        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").queryLong();
         assertEquals(0, count, "两层事务的数据都应该被回滚");
         log.info("验证通过：记录数 = 0，两层事务都已回滚");
 
@@ -247,7 +247,7 @@ public class SpringTransactionIntegrationTest extends BaseDBTest {
         transactionTestService.springContainsDlzNoExceptionBothCommit();
 
         // 验证两层的数据都已提交
-        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").count();
+        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").queryLong();
         assertEquals(2, count, "两层事务的数据都应该被提交");
         log.info("验证通过：记录数 = 2，两层事务都已提交");
 
@@ -314,7 +314,7 @@ public class SpringTransactionIntegrationTest extends BaseDBTest {
         }
 
         // 验证两层的数据都已回滚
-        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").count();
+        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").queryLong();
         assertEquals(0, count, "两层事务的数据都应该被回滚");
         log.info("验证通过：记录数 = 0，两层事务都已回滚");
 
@@ -372,7 +372,7 @@ public class SpringTransactionIntegrationTest extends BaseDBTest {
         }
 
         // 验证两层的数据都已回滚
-        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").count();
+        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").queryLong();
         assertEquals(0, count, "两层事务的数据都应该被回滚");
         log.info("验证通过：记录数 = 0，两层事务都已回滚");
 
@@ -419,7 +419,7 @@ public class SpringTransactionIntegrationTest extends BaseDBTest {
         log.info("外层 DLZ 事务：正常完成");
 
         // 验证两层的数据都已提交
-        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").count();
+        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").queryLong();
         assertEquals(2, count, "两层事务的数据都应该被提交");
         log.info("验证通过：记录数 = 2，两层事务都已提交");
 
@@ -483,7 +483,7 @@ public class SpringTransactionIntegrationTest extends BaseDBTest {
         }
 
         // 验证数据已回滚
-        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").count();
+        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").queryLong();
         assertEquals(0, count, "数据应该被回滚");
         log.info("验证通过：记录数 = 0，事务已回滚");
 
@@ -527,7 +527,7 @@ public class SpringTransactionIntegrationTest extends BaseDBTest {
         }
 
         // 验证数据已回滚
-        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").count();
+        long count = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").queryLong();
         assertEquals(0, count, "数据应该被回滚");
         log.info("验证通过：记录数 = 0，事务已回滚");
 
@@ -580,7 +580,7 @@ public class SpringTransactionIntegrationTest extends BaseDBTest {
         }
 
         // 验证第一次操作的数据已回滚
-        long countAfterFirst = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").count();
+        long countAfterFirst = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").queryLong();
         assertEquals(0, countAfterFirst, "第一次操作的数据应该被回滚");
         log.info("验证通过：第一次操作已回滚");
 
@@ -592,7 +592,7 @@ public class SpringTransactionIntegrationTest extends BaseDBTest {
         });
 
         // 验证第二次操作成功
-        long countAfterSecond = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").count();
+        long countAfterSecond = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").queryLong();
         assertEquals(1, countAfterSecond, "第二次操作应该成功");
         log.info("验证通过：第二次操作成功，记录数 = 1");
 
@@ -631,7 +631,7 @@ public class SpringTransactionIntegrationTest extends BaseDBTest {
         log.info("=== 测试：数据隔离验证 ===");
 
         // 验证测试开始时数据库为空
-        long countBefore = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").count();
+        long countBefore = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").queryLong();
         assertEquals(0, countBefore, "测试开始时应该没有数据");
         log.info("验证通过：测试开始时记录数 = 0");
 
@@ -641,7 +641,7 @@ public class SpringTransactionIntegrationTest extends BaseDBTest {
         log.info("已插入测试数据 id=1");
 
         // 验证数据已插入
-        long countAfter = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").count();
+        long countAfter = DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_test_user").queryLong();
         assertEquals(1, countAfter, "数据应该已插入");
         log.info("验证通过：插入后记录数 = 1");
 

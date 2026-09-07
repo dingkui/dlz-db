@@ -35,7 +35,7 @@ public class MultiDataSourceTest extends BaseDBTest {
             return DB.ds.getUsedDataSourceName();
         });
         assertEquals("default", ds);
-        assertEquals(1, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM dyn_t WHERE id=1").count());
+        assertEquals(1, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM dyn_t WHERE id=1").queryLong());
         DB.jdbc.execute("DELETE FROM dyn_t");
     }
 

@@ -43,9 +43,9 @@ public class DBBatchTableInsertTest extends BaseDBTest {
         o2.setUserId("b2");
         o2.setAmount(20);
         DB.batch.insert("Orders", Arrays.asList(new JSONMap(o1), new JSONMap(o2)), 100);
-        assertEquals(2, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM Orders").count());
+        assertEquals(2, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM Orders").queryLong());
         DB.batch.insert("Orders", Arrays.asList(new JSONMap(o1), new JSONMap(o2)));
-        assertEquals(4, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM Orders").count());
+        assertEquals(4, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM Orders").queryLong());
     }
 
     @Test
@@ -54,6 +54,6 @@ public class DBBatchTableInsertTest extends BaseDBTest {
         assertTrue(DB.batch.insert("Test_User",emptyList, 100).isSuccess());
         assertTrue(DB.batch.insert("Test_User",emptyList).isSuccess());
         assertThrows(DbParameterException.class,()-> DB.batch.insert("Test_User",null));
-        assertEquals(0, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM Orders").count());
+        assertEquals(0, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM Orders").queryLong());
     }
 }

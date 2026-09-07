@@ -60,4 +60,15 @@ public interface IDbListService extends IDbBaseService{
         return page.doPage(() -> getCnt(paraMap), () -> getBeanList(paraMap, t));
     }
 
+    default Page<ResultMap> getPage(IExecutorQuery paraMap, long total) {
+        Page<ResultMap> page = (Page<ResultMap>) paraMap.getPage();
+        if (page == null) { page = Page.build(); paraMap.setPage(page); }
+        return page.doPage(() -> total, () -> getMapList(paraMap));
+    }
+
+    default <T> Page<T> getPage(IExecutorQuery paraMap, Class<T> type, long total) {
+        Page<T> page = (Page<T>) paraMap.getPage();
+        if (page == null) { page = Page.build(); paraMap.setPage(page); }
+        return page.doPage(() -> total, () -> getBeanList(paraMap, type));
+    }
 }

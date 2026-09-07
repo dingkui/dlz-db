@@ -63,7 +63,7 @@ public class DynamicAndTxTest extends BaseDBTest {
         });
 
         long count = DB.ds.use(TEST_DS_NAME, () ->
-                DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_user WHERE id = ?", 1).count()
+                DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_user WHERE id = ?", 1).queryLong()
         );
         assertEquals(1, count);
     }
@@ -105,7 +105,7 @@ public class DynamicAndTxTest extends BaseDBTest {
         });
 
         long count = DB.ds.use(TEST_DS_NAME, () ->
-                DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_user WHERE id = ?", 100).count()
+                DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_user WHERE id = ?", 100).queryLong()
         );
         assertEquals(1, count, "事务提交后应能查到数据");
     }
@@ -113,7 +113,7 @@ public class DynamicAndTxTest extends BaseDBTest {
     @Test
     public void testTxRun_rollbackOnException() {
         long count1 = DB.ds.use(TEST_DS_NAME, () ->
-                DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_user WHERE id = ?", 200).count()
+                DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_user WHERE id = ?", 200).queryLong()
         );
         assertEquals(0, count1, "异常应触发回滚，数据不应持久化");
         try {
@@ -130,7 +130,7 @@ public class DynamicAndTxTest extends BaseDBTest {
         }
 
         long count2 = DB.ds.use(TEST_DS_NAME, () ->
-            DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_user WHERE id = ?", 200).count()
+            DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_user WHERE id = ?", 200).queryLong()
         );
         assertEquals(0, count2, "异常应触发回滚，数据不应持久化");
     }
@@ -144,7 +144,7 @@ public class DynamicAndTxTest extends BaseDBTest {
         assertEquals(Integer.valueOf(42), result);
 
         long count = DB.ds.use(TEST_DS_NAME, () ->
-                DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_user WHERE id = ?", 300).count()
+                DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_user WHERE id = ?", 300).queryLong()
         );
         assertEquals(1, count);
     }
@@ -159,7 +159,7 @@ public class DynamicAndTxTest extends BaseDBTest {
         }));
 
         long count = DB.ds.use(TEST_DS_NAME, () ->
-            DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_user WHERE id = ?", 400).count()
+            DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_user WHERE id = ?", 400).queryLong()
         );
         assertEquals(1, count);
     }
@@ -190,7 +190,7 @@ public class DynamicAndTxTest extends BaseDBTest {
             assertTrue(executor.awaitTermination(30, TimeUnit.SECONDS), "并发事务应在超时前完成");
             assertEquals(taskCount, completed.get());
             long count = DB.ds.use(TEST_DS_NAME, () ->
-                    DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_user WHERE id >= ?", 600).count());
+                    DB.jdbc.selectWrapper("SELECT COUNT(*) FROM tx_user WHERE id >= ?", 600).queryLong());
             assertEquals(taskCount, count);
         } finally {
             executor.shutdownNow();

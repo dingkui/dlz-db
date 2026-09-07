@@ -298,11 +298,7 @@ public class SqlUtil {
      * @throws Exception
      */
     public static String getCntSql(String sql) {
-        int from = sql.indexOf(" FROM ");
-        if (from == -1) {
-            throw new DbException("sql语句无FROM：" + sql, 1002);
-        }
-        return "SELECT COUNT(*) FROM" + sql.substring(from + 5);
+        return com.dlz.db.internal.sql.CountSql.wrap(sql);
     }
 
     /**

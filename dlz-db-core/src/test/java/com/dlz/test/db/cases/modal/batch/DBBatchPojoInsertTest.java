@@ -64,13 +64,13 @@ public class DBBatchPojoInsertTest extends BaseDBTest {
         o3.setUserId("b3");
         o3.setAmount(30);
         DB.batch.insert(Arrays.asList(o1, o2, o3), 2);
-        assertEquals(3, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM Orders").count());
+        assertEquals(3, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM Orders").queryLong());
     }
 
     @Test
     public void batch_insert_empty() {
         DB.batch.insert(Arrays.asList(), 100);
-        assertEquals(0, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM Orders").count());
+        assertEquals(0, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM Orders").queryLong());
     }
 
     @Test
@@ -81,7 +81,7 @@ public class DBBatchPojoInsertTest extends BaseDBTest {
         assertNull(o1.getId());
         DB.batch.insert(Arrays.asList(o1));
         assertNotNull(o1.getId());
-        assertEquals(1, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM Orders").count());
+        assertEquals(1, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM Orders").queryLong());
 
         //测试 insert - null
         assertThrows(DbParameterException.class, () -> {

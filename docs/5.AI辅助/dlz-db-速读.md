@@ -247,7 +247,7 @@ int changed = DB.jdbc.execute(
 
 `DB.jdbc` 只使用 `?`，不使用 `#{name}`。
 
-当前 JDBC 自动 count 改写通过查找精确的 `" FROM "` 构造计数 SQL，大小写和格式敏感；`DISTINCT`、`GROUP BY`、`UNION`、CTE 等复杂 SQL 不应依赖自动改写。复杂分页应写明确的查询与计数方案，或使用经过验证的预设 SQL。
+自动 count 默认使用 `SELECT COUNT(*) FROM (原查询) dlz_count`，CTE 保留在外层；统计框架分页前的查询结果行数，保留原 SQL 自带的 LIMIT/OFFSET/TOP 等限制。纯顶层排序移除；若排序含参数则要求显式统计。特殊方言或统计优化使用显式 COUNT 的 `.queryLong()`，再 `.page(...).queryPage(total)` 或 `.queryPage(User.class, total)`。不要对 `SELECT COUNT(*) ...` 调用 `.count()`，它统计的是该聚合查询返回的行数。
 
 ## 9. 预设 SQL
 
