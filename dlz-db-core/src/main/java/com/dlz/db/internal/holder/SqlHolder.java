@@ -173,7 +173,7 @@ public class SqlHolder {
     }
 
     private static String clearSql(String sqlStr){
-        return sqlStr.replaceAll("--.*", "").replaceAll("[\\s]+", " ");
+        return com.dlz.db.internal.sql.SqlText.compact(sqlStr);
     }
 
     private static final Pattern sqlRegex = Pattern.compile("[\\s]*(?i)(select|update|delete|insert).*");

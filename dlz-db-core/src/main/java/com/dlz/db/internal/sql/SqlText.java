@@ -17,6 +17,45 @@ public final class SqlText {
         return new String(code);
     }
 
+    /** 只遮住注释，保留既有字符串内 ${name} 文本替换能力。 */
+    public static String withoutComments(String sql) {
+        char[] code = sql.toCharArray();
+        for (int i = 0; i < sql.length();) {
+            int end = protectedEnd(sql, i, false);
+            if (end > i) {
+                if (isComment(sql, i)) Arrays.fill(code, i, end, ' ');
+                i = end;
+            } else i++;
+        }
+        return new String(code);
+    }
+
+    private static boolean isComment(String sql, int i) {
+        return sql.startsWith("--", i) || sql.startsWith("/*", i);
+    }
+
+    /** 压缩语法区空白；字符串、引用标识符和有语义的注释保持原样。 */
+    public static String compact(String sql) {
+        StringBuilder result = new StringBuilder(sql.length());
+        boolean space = false;
+        for (int i = 0; i < sql.length();) {
+            int end = protectedEnd(sql, i, true);
+            if (end > i) {
+                if (isComment(sql, i) && !sql.startsWith("/*+", i) && !sql.startsWith("/*!", i)) {
+                    space = true; i = end; continue;
+                }
+                if (space && result.length() > 0) result.append(' ');
+                result.append(sql, i, end);
+                space = false; i = end;
+            } else if (Character.isWhitespace(sql.charAt(i))) {
+                space = true; i++;
+            } else {
+                if (space && result.length() > 0) result.append(' ');
+                result.append(sql.charAt(i++)); space = false;
+            }
+        }
+        return result.toString();
+    }
     public static int protectedEnd(String sql, int start, boolean bracketIdentifiers) {
         char c = sql.charAt(start);
         int length = sql.length();

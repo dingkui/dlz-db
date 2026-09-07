@@ -1,6 +1,7 @@
 package com.dlz.db.util;
 
 import com.dlz.db.exception.DbException;
+import com.dlz.db.internal.sql.SqlText;
 import com.dlz.db.model.Page;
 import com.dlz.db.internal.items.JdbcItem;
 import com.dlz.db.internal.items.SqlItem;
@@ -73,7 +74,7 @@ public class SqlUtil {
         List<Object> paraList = new ArrayList<>();
         StringBuilder sb = new StringBuilder();
         int beginIndex = 0;
-        Matcher mat = PATTERN_PREPARE.matcher(sqlRun);
+        Matcher mat = PATTERN_PREPARE.matcher(SqlText.code(sqlRun, true));
         while (mat.find()) {
             String _startStr = sqlRun.substring(beginIndex, mat.start());
             String group = mat.group(1);
@@ -204,7 +205,7 @@ public class SqlUtil {
         sql = SqlHolder.getSql(sql);
         sql = getConditionStr(sql, para);
         sql = replaceSql(sql, para, 0);
-        sql = sql.replaceAll("[\\s]+", " ");
+        sql = SqlText.compact(sql);
         return sql;
     }
 
@@ -313,14 +314,14 @@ public class SqlUtil {
      */
     public static String replaceSql(String sql, Map<String, Object> m, int replaceTimes) {
         int length = sql.length();
-        if ((length > 500000 || replaceTimes++ > 3000) && PATTERN_REPLACE.matcher(sql).find()) {
+        if ((length > 500000 || replaceTimes++ > 3000) && PATTERN_REPLACE.matcher(SqlText.withoutComments(sql)).find()) {
             throw new DbException("sql过长或出现引用死循环！", 1002);
         }
-        Matcher mat = PATTERN_REPLACE.matcher(sql);
+        Matcher mat = PATTERN_REPLACE.matcher(SqlText.withoutComments(sql));
         int start = 0;
         StringBuilder sb = new StringBuilder();
         while (mat.find()) {
-            String key = mat.group(1);
+            String key = sql.substring(mat.start(1), mat.end(1));
             Object o = JsonUtil.at(m, key);
             if (o == null && key.startsWith("key.")) {
                 o = getConditionStr(SqlHolder.getSql(key), m);
@@ -351,44 +352,49 @@ public class SqlUtil {
      * @param m
      */
     public static String getConditionStr(String sql, Map<String, Object> m) {
-        Matcher mat = PATTERN_CONDITION.matcher(sql);
-        int start = 0;
-        StringBuilder sb = new StringBuilder();
-        while (mat.find()) {
-            String conditionInfo = mat.group(1);
-            boolean append = false;
-
-            Matcher mat2 = PATTERN_PREPARE.matcher(conditionInfo);
-            while (mat2.find()) {
-                if (isNotEmpty(m, mat2.group(1))) {
-                    append = true;
-                    break;
+        StringBuilder result = new StringBuilder(sql.length());
+        for (int i = 0; i < sql.length();) {
+            int protectedEnd = SqlText.protectedEnd(sql, i, false);
+            if (protectedEnd > i) {
+                result.append(sql, i, protectedEnd); i = protectedEnd; continue;
+            }
+            if (sql.charAt(i) != '[') { result.append(sql.charAt(i++)); continue; }
+            int depth = 1, end = i + 1;
+            for (; end < sql.length(); end++) {
+                int skip = SqlText.protectedEnd(sql, end, false);
+                if (skip > end) { end = skip - 1; continue; }
+                if (sql.charAt(end) == '[') depth++;
+                else if (sql.charAt(end) == ']' && --depth == 0) break;
+            }
+            if (end == sql.length()) { result.append(sql.substring(i)); break; }
+            String condition = sql.substring(i + 1, end);
+            Matcher prepared = PATTERN_PREPARE.matcher(SqlText.code(condition, false));
+            Matcher replacement = PATTERN_REPLACE.matcher(SqlText.withoutComments(condition));
+            boolean dynamic = false, append = false;
+            while (prepared.find()) {
+                dynamic = true;
+                append |= isNotEmpty(m, condition.substring(prepared.start(1), prepared.end(1)));
+            }
+            while (replacement.find()) {
+                dynamic = true;
+                append |= isNotEmpty(m, condition.substring(replacement.start(1), replacement.end(1)));
+            }
+            if (!dynamic) {
+                // 无模板参数的中括号保留为引用标识符，不再误删 [column]。
+                result.append(sql, i, end + 1);
+            } else if (append) {
+                String expanded = getConditionStr(condition, m);
+                Matcher control = PATTERN_NONE.matcher(SqlText.code(expanded, false));
+                int start = 0;
+                while (control.find()) {
+                    result.append(expanded, start, control.start()); start = control.end();
                 }
+                result.append(expanded.substring(start));
             }
-            if (!append) {
-                Matcher mat3 = PATTERN_REPLACE.matcher(conditionInfo);
-                while (mat3.find()) {
-                    if (isNotEmpty(m, mat3.group(1))) {
-                        append = true;
-                        break;
-                    }
-                }
-            }
-
-            sb.append(sql, start, mat.start());
-            if (append) {
-                sb.append(PATTERN_NONE.matcher(conditionInfo).replaceAll(""));
-            }
-            start = mat.end();
+            i = end + 1;
         }
-
-        if (start == 0) {
-            return sql;
-        }
-        sb.append(sql, start, sql.length());
-        return getConditionStr(sb.toString(), m);
+        return result.toString();
     }
-
     private static boolean isNotEmpty(Map<String, Object> m, String key) {
         Object o = JsonUtil.at(m, key);
         return o != null && !"".equals(o);
