@@ -42,4 +42,7 @@ class SqlTemplateLexicalTest extends BaseDBTest {
         assertEquals("SELECT '[abc]' -- [#{id}]", SqlUtil.getConditionStr("SELECT '[abc]' -- [#{id}]", Collections.emptyMap()));
         assertEquals("SELECT 1 /* ${name} */", SqlUtil.replaceSql("SELECT 1 /* ${name} */", Collections.emptyMap(), 0));
     }
-}
+    @Test void reusedFragmentsKeepTokenSeparators() {
+        SqlHolder.addSqlSetting("key.test.table_fragment", " user ", true);
+        assertEquals("SELECT * FROM user WHERE id=1", query("SELECT * FROM${key.test.table_fragment}WHERE id=1").jdbcSql().sql);
+    }}

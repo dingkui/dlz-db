@@ -44,16 +44,17 @@ public final class SqlText {
                 if (isComment(sql, i) && !sql.startsWith("/*+", i) && !sql.startsWith("/*!", i)) {
                     space = true; i = end; continue;
                 }
-                if (space && result.length() > 0) result.append(' ');
+                if (space) result.append(' ');
                 result.append(sql, i, end);
                 space = false; i = end;
             } else if (Character.isWhitespace(sql.charAt(i))) {
                 space = true; i++;
             } else {
-                if (space && result.length() > 0) result.append(' ');
+                if (space) result.append(' ');
                 result.append(sql.charAt(i++)); space = false;
             }
         }
+        if (space) result.append(' ');
         return result.toString();
     }
     /** 跳过空白和注释，读取完整的首个关键字。 */

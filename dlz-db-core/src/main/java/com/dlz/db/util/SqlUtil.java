@@ -205,7 +205,7 @@ public class SqlUtil {
         sql = SqlHolder.getSql(sql);
         sql = getConditionStr(sql, para);
         sql = replaceSql(sql, para, 0);
-        sql = SqlText.compact(sql);
+        sql = SqlText.compact(sql).trim();
         return sql;
     }
 
