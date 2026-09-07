@@ -24,7 +24,7 @@ public class DataSourceConfig {
     private DbDialect dialect;
     private SchemaDialect schemaDialect;
 
-    public ResultMapRowMapper getRowMapper() {
+    public synchronized ResultMapRowMapper getRowMapper() {
         if (rowMapper != null) {
             return rowMapper;
         }
@@ -32,10 +32,16 @@ public class DataSourceConfig {
         return rowMapper;
     }
 
-    @Setter
     private DataSource dataSource;
 
-    public DataSource getDataSource() {
+    /** 初始化与替换使用同一把锁；替换前由调用方结束旧数据源的使用并关闭。 */
+    public synchronized void setDataSource(DataSource dataSource) {
+        this.dataSource = dataSource;
+        rowMapper = null;
+        dialect = null;
+        schemaDialect = null;
+    }
+    public synchronized DataSource getDataSource() {
         if (dataSource != null) {
             return dataSource;
         }
@@ -55,7 +61,7 @@ public class DataSourceConfig {
     }
 
     /** 当前数据源使用的方言。 */
-    public DbDialect getDialect() {
+    public synchronized DbDialect getDialect() {
         if (dialect != null) {
             return dialect;
         }
@@ -73,14 +79,15 @@ public class DataSourceConfig {
         return dialect;
     }
 
-    public SchemaDialect getSchemaDialect() {
+    public synchronized SchemaDialect getSchemaDialect() {
         if (schemaDialect == null) {
             schemaDialect = getDialect().schema();
         }
         return schemaDialect;
     }
 
-    public void close() throws Exception {
+    /** 关闭当前实例；后续访问仍按原约定重新创建。调用方须先停止使用旧连接。 */
+    public synchronized void close() throws Exception {
         if (dataSource != null) {
             if (dataSource instanceof AutoCloseable) {
                 ((AutoCloseable) dataSource).close();
