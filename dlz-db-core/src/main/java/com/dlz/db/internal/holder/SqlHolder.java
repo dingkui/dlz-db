@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Pattern;
+
 
 /**
  * 数据库配置信息
@@ -176,12 +176,12 @@ public class SqlHolder {
         return com.dlz.db.internal.sql.SqlText.compact(sqlStr);
     }
 
-    private static final Pattern sqlRegex = Pattern.compile("[\\s]*(?i)(select|update|delete|insert).*");
     public static String getSql(String key) {
         if (key == null) {
             throw new DbException("输入的sql为空！", 1002);
         }
-        if(sqlRegex.matcher(key).matches()){
+        String keyword = com.dlz.db.internal.sql.SqlText.firstKeyword(key);
+        if (java.util.Arrays.asList("SELECT", "UPDATE", "DELETE", "INSERT", "WITH").contains(keyword)) {
             return key;
         }
         if (!key.startsWith("key.")) {

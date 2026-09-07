@@ -56,6 +56,13 @@ public final class SqlText {
         }
         return result.toString();
     }
+    /** 跳过空白和注释，读取完整的首个关键字。 */
+    public static String firstKeyword(String sql) {
+        String code = code(sql, true).trim();
+        int end = 0;
+        while (end < code.length() && (Character.isLetterOrDigit(code.charAt(end)) || code.charAt(end) == '_')) end++;
+        return code.substring(0, end).toUpperCase(java.util.Locale.ROOT);
+    }
     public static int protectedEnd(String sql, int start, boolean bracketIdentifiers) {
         char c = sql.charAt(start);
         int length = sql.length();
