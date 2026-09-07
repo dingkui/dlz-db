@@ -1,61 +1,46 @@
 package com.dlz.db.spring;
 
 import com.dlz.db.core.ITxExecutor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.datasource.ConnectionHolder;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-
+import org.springframework.transaction.support.TransactionTemplate;
 import javax.sql.DataSource;
 import java.sql.Connection;
+import java.util.function.Supplier;
 
-/**
- * Spring 事务执行器实现。
- * <p>基于 Spring {@link TransactionSynchronizationManager} 将 Connection 绑定到事务上下文，
- * 使 JdbcTemplate 在执行期间复用同一连接，从而保证事务语义。</p>
- *
- * <p>事务传播：仅支持 REQUIRED（默认）</p>
- * <p>异常处理：任何异常都会触发回滚</p>
- */
-@Slf4j
+/** 由 Spring 事务管理器负责 REQUIRED 参与、回滚标记和同步回调。 */
 public class SpringTxExecutorAdapter implements ITxExecutor {
-
     private final DataSource dataSource;
+    private final TransactionTemplate transaction;
 
-    public SpringTxExecutorAdapter(DataSource config) {
-        this.dataSource = config;
-    }
-    @Override
-    public DataSource getDataSource() {
-        return dataSource;
+    public SpringTxExecutorAdapter(DataSource dataSource) {
+        this.dataSource = dataSource;
+        this.transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
     }
 
-    @Override
-    public boolean hasBinding(DataSource dataSource) {
-        return
-                TransactionSynchronizationManager.hasResource(dataSource);
+    @Override public <T> T execute(Supplier<T> task) {
+        // 即使已有事务也必须进入模板，内层失败才能标记外层回滚。
+        return transaction.execute(status -> task.get());
     }
 
-    @Override
-    public void bind(DataSource dataSource, Connection connection) {
-        // 绑定到 Spring 事务管理器，使 JdbcTemplate 与 @Transactional 复用同一连接。
-        // 关键：transactionActive=true 让 DataSourceTransactionManager.isExistingTransaction()
-        // 识别为已有事务，PROPAGATION_REQUIRED 时内层 @Transactional 会加入外层事务。
-        // setTransactionActive 是 protected，通过匿名子类暴露
-        ConnectionHolder connectionHolder = new ConnectionHolder(connection) {{
-            setTransactionActive(true);
-        }};
-        connectionHolder.setSynchronizedWithTransaction(true);
-        TransactionSynchronizationManager.bindResource(dataSource, connectionHolder);
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.initSynchronization();
-        }
+    @Override public <T> T runNewTransaction(DataSource source, Supplier<T> task) {
+        if (source != dataSource) throw new IllegalArgumentException("事务数据源不匹配");
+        return execute(task);
     }
 
-    @Override
-    public void unBind(DataSource dataSource) {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.clearSynchronization();
-        }
-        TransactionSynchronizationManager.unbindResource(dataSource);
+    @Override public DataSource getDataSource() { return dataSource; }
+
+    @Override public boolean hasBinding(DataSource source) {
+        return TransactionSynchronizationManager.hasResource(source);
+    }
+
+    /** 底层兼容接口只管理连接绑定，不创建或清除线程级事务同步状态。 */
+    @Override public void bind(DataSource source, Connection connection) {
+        TransactionSynchronizationManager.bindResource(source, new ConnectionHolder(connection));
+    }
+
+    @Override public void unBind(DataSource source) {
+        TransactionSynchronizationManager.unbindResource(source);
     }
 }
