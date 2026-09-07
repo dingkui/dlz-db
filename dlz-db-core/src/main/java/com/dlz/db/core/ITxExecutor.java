@@ -1,11 +1,11 @@
 package com.dlz.db.core;
 
 import com.dlz.db.exception.DbException;
-import com.dlz.db.util.DbLogUtil;
+
 
 import javax.sql.DataSource;
 import java.sql.Connection;
-import java.sql.SQLException;
+
 import java.util.function.Supplier;
 
 /**
@@ -56,55 +56,60 @@ public interface ITxExecutor {
     default <T> T runNewTransaction(DataSource dataSource, Supplier<T> task) throws Exception {
         Connection connection = null;
         boolean bound = false;
+        boolean completed = false;
         boolean prevAutoCommit = true;
+        Throwable failure = null;
+        T result = null;
         try {
             connection = dataSource.getConnection();
             prevAutoCommit = connection.getAutoCommit();
             connection.setAutoCommit(false);
-
             bind(dataSource, connection);
             bound = true;
-
-            T result = task.get();
+            result = task.get();
             connection.commit();
-            return result;
-        } catch (Exception e) {
+            completed = true;
+        } catch (Throwable e) {
+            failure = e;
             if (connection != null) {
                 try {
-                    if (!connection.isClosed()) {
-                        connection.rollback();
-                    }
-                } catch (SQLException ex) {
-                    DbLogUtil.warn("连接回滚失败", ex);
+                    connection.rollback();
+                    completed = true;
+                } catch (Throwable rollbackFailure) {
+                    if (rollbackFailure != e) e.addSuppressed(rollbackFailure);
                 }
             }
-            if (e instanceof DbException) {
-                throw new DbException("事务执行失败：" + e.getMessage(), 1006, e);
-            }
-            throw new DbException("事务执行失败：" + e.getMessage(), 1003, e);
         } finally {
             if (bound) {
-                unBind(dataSource);
+                try { unBind(dataSource); }
+                catch (Throwable e) {
+                    if (failure == null) failure = e;
+                    else if (failure != e) failure.addSuppressed(e);
+                }
             }
             if (connection != null) {
-                try {
-                    if (!connection.isClosed()) {
-                        connection.setAutoCommit(prevAutoCommit);
+                // 回滚失败时不可恢复自动提交，否则可能提交未完成的事务。
+                if (completed) {
+                    try { connection.setAutoCommit(prevAutoCommit); }
+                    catch (Throwable e) {
+                        if (failure == null) failure = e;
+                        else if (failure != e) failure.addSuppressed(e);
                     }
-                } catch (Exception e) {
-                    DbLogUtil.warn("还原 autoCommit 失败", e);
                 }
-                try {
-                    if (!connection.isClosed()) {
-                        connection.close();
-                    }
-                } catch (Exception e) {
-                    DbLogUtil.warn("关闭连接失败", e);
+                try { connection.close(); }
+                catch (Throwable e) {
+                    if (failure == null) failure = e;
+                    else if (failure != e) failure.addSuppressed(e);
                 }
             }
         }
+        if (failure instanceof Error) throw (Error) failure;
+        if (failure != null) {
+            throw new DbException("事务执行失败：" + failure.getMessage(),
+                    failure instanceof DbException ? 1006 : 1003, failure);
+        }
+        return result;
     }
-
     /**
      * 在事务中执行无返回值的任务。
      *
