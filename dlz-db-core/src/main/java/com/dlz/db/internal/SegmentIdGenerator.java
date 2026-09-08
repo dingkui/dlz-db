@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicLong;
 @Slf4j
 public class SegmentIdGenerator {
 
-    private final ConcurrentHashMap<String, SegmentBuffer> bufferMap = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<SegmentKey, SegmentBuffer> bufferMap = new ConcurrentHashMap<>();
     private final int defaultStep;
 
     public SegmentIdGenerator(int defaultStep) {
@@ -27,18 +27,45 @@ public class SegmentIdGenerator {
     public long nextId(String tableName, long count) {
         NativeSqlUtil.requireSafeTableName(tableName);
         if (count <= 0) count = 1;
-        String key = DB.ds.getCurrentConfig().getName() + ":" + tableName;
-        SegmentBuffer buffer = bufferMap.computeIfAbsent(key, k -> new SegmentBuffer(tableName, defaultStep));
+        com.dlz.db.core.ds.DataSourceConfig config = DB.ds.getCurrentConfig();
+        SegmentKey key = new SegmentKey(config, config.getDataSource(), config.getSchema(), tableName);
+        SegmentBuffer buffer = bufferMap.computeIfAbsent(key, k -> new SegmentBuffer(k.source, tableName, defaultStep));
         return buffer.nextIds(count);
     }
 
+    /** 数据源替换或关闭后，释放其尚未使用的号段。 */
+    public void clear(com.dlz.db.core.ds.DataSourceConfig config) {
+        bufferMap.keySet().removeIf(key -> key.config == config);
+    }
+
+    private static final class SegmentKey {
+        final com.dlz.db.core.ds.DataSourceConfig config;
+        final javax.sql.DataSource source;
+        final String schema, table;
+        SegmentKey(com.dlz.db.core.ds.DataSourceConfig config, javax.sql.DataSource source, String schema, String table) {
+            this.config = config; this.source = source; this.schema = schema; this.table = table;
+        }
+        @Override public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof SegmentKey)) return false;
+            SegmentKey key = (SegmentKey) other;
+            return config == key.config && source == key.source
+                    && java.util.Objects.equals(schema, key.schema) && table.equals(key.table);
+        }
+        @Override public int hashCode() {
+            return java.util.Objects.hash(System.identityHashCode(config), System.identityHashCode(source), schema, table);
+        }
+    }
+
     private static class SegmentBuffer {
+        private final javax.sql.DataSource source;
         private final String tableName;
         private final int step;
         private volatile long max;        // 当前号段在 DB 中的 max_id 值（号段上限）
         private final AtomicLong current; // 下一个将要分配的 id
 
-        SegmentBuffer(String tableName, int step) {
+        SegmentBuffer(javax.sql.DataSource source, String tableName, int step) {
+            this.source = source;
             this.tableName = tableName;
             this.step = step;
             // 初始化时获取第一个号段
@@ -62,7 +89,7 @@ public class SegmentIdGenerator {
             long t = System.currentTimeMillis();
             T re = null;
             Exception err = null;
-            try (Connection conn = DB.ds.getCurrentConfig().getDataSource().getConnection()) {
+            try (Connection conn = source.getConnection()) {
                 re = (T) action.run(conn);
                 return re;
             } catch (Exception e) {

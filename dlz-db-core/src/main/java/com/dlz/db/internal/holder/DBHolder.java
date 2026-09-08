@@ -72,6 +72,11 @@ public class DBHolder {
         return properties;
     }
 
+    /** 数据源生命周期结束时丢弃其本地号段。 */
+    public static void clearSequenceCache(DataSourceConfig config) {
+        segmentIdGenerator.clear(config);
+    }
+
     public static long sequence(String tableName, long initSeq) {
         return segmentIdGenerator.nextId(tableName, initSeq);
     }
