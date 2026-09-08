@@ -17,21 +17,21 @@ public class TableDeleteTest extends BaseDBTest {
         TableDelete delete = DB.table.deleteWrapper("t_b_dict")
                 .addPara(Dict::getA2, "1")
                 .sql("[id<#{id}]", new JSONMap("id", 123));
-        showSql(delete, "tableDeleteTest1", "DELETE FROM t_b_dict where (id<123) AND deleted = 0");
+        showSql(delete, "tableDeleteTest1", "DELETE FROM t_b_dict where (id<123) AND (deleted = 0)");
     }
 
     @Test
     public void tableDeleteTest3() {
         TableDelete delete = DB.table.deleteWrapper("t_b_dict")
                 .addPara(Dict::getA2, "1");
-        showSql(delete, "tableDeleteTest3", "DELETE FROM t_b_dict where deleted = 0");
+        showSql(delete, "tableDeleteTest3", "DELETE FROM t_b_dict where (deleted = 0)");
     }
 
     @Test
     public void tableDeleteTest31() {
         TableDelete delete = DB.table.deleteWrapper("sys_menu")
                 .addPara(Dict::getA2, "1");
-        showSql(delete, "tableDeleteTest3", "DELETE FROM sys_menu where deleted = 0");
+        showSql(delete, "tableDeleteTest3", "DELETE FROM sys_menu where (deleted = 0)");
     }
 
     @Test
@@ -46,7 +46,7 @@ public class TableDeleteTest extends BaseDBTest {
                         .ands(a -> a.eq(Dict::getA6, "10").eq(Dict::getA6, "10"))
                         .sql("exists (select 1 FROM dual where t_b_dict where 1=#{xx}) ", new JSONMap("xx", 999)));
 
-        showSql(delete, "tableDeleteConditionTest1", "DELETE FROM t_b_dict where XXSS <> '3' AND A4 = '2' AND A6 <= '10' AND (A6 = '10' OR A6 = '10') AND (A6 = '10' AND A6 = '10') AND (exists (select 1 FROM dual where t_b_dict where 1=999) ) AND deleted = 0");
+        showSql(delete, "tableDeleteConditionTest1", "DELETE FROM t_b_dict where XXSS <> '3' AND A4 = '2' AND A6 <= '10' AND (A6 = '10' OR A6 = '10') AND (A6 = '10' AND A6 = '10') AND (exists (select 1 FROM dual where t_b_dict where 1=999) ) AND (deleted = 0)");
     }
 
     @Test
@@ -58,7 +58,7 @@ public class TableDeleteTest extends BaseDBTest {
                         .in(Dict::getA2, "'31',111,5,6")
                         .in(Dict::getA2, "1")
                         .in(Dict::getA2, "sql:select 2 FROM dual"));
-        showSql(delete, "tableDeleteConditionTest2", "DELETE FROM t_b_dict where (XXSS IN (3,4,5,6) OR XXSS IN ('31','111','5','6') OR XXSS IN (1) OR XXSS IN (select 2 FROM dual)) AND deleted = 0");
+        showSql(delete, "tableDeleteConditionTest2", "DELETE FROM t_b_dict where (XXSS IN (3,4,5,6) OR XXSS IN ('31','111','5','6') OR XXSS IN (1) OR XXSS IN (select 2 FROM dual)) AND (deleted = 0)");
     }
 
     @Test

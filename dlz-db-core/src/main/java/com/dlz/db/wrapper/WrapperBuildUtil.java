@@ -186,12 +186,8 @@ public class WrapperBuildUtil {
     }
     /** 将桩点片段作为独立子条件并入 WHERE（参数一并注册）。 */
     private static void appendWhereFragment(Condition where, SqlFragment fragment) {
-        final Condition child = new Condition(where.getTableName());
-        child.setRunSql(fragment.sql());
-        if (fragment.getParas() != null && !fragment.getParas().isEmpty()) {
-            child.addParas(fragment.getParas());
-        }
-        where.addChildren(child);
+        // 复用独立 SQL 条件的括号与可选片段处理，避免 OR 越过外层 AND。
+        where.sql(SqlText.compact(fragment.sql()).trim(), fragment.getParas());
     }
 
     /**
