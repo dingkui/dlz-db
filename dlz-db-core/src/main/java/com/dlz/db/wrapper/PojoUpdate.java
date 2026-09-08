@@ -41,6 +41,22 @@ public class PojoUpdate<T> extends APojoQuery<PojoUpdate<T>, T, TableUpdate> imp
         setPm(new TableUpdate(getTableName()));
     }
 
+    /** 保留显式 SET/WHERE，Bean 产生的字段和条件只用于当前 SQL。 */
+    @Override public JdbcItem jdbcSql() {
+        java.util.Map<String, Object> explicit = new java.util.HashMap<>(getPm().updateSets);
+        com.dlz.db.internal.condition.Condition where = getPm().where();
+        try {
+            getPm().updateSets.clear();
+            getPm().where(where);
+            generatWithBean();
+            getPm().updateSets.putAll(explicit);
+            return getPm().jdbcSql();
+        } finally {
+            getPm().updateSets.clear();
+            getPm().updateSets.putAll(explicit);
+            getPm().where(where);
+        }
+    }
     @Override
     protected void wrapValues(List<Field> fields, T bean) {
         for (Field field : fields) {

@@ -29,6 +29,19 @@ public class PojoInsert<T> extends AParaPojo<T, TableInsert> implements IExecuto
         setPm(new TableInsert(getTableName()).ignore((name, value) -> false));
     }
 
+    /** 自动字段只参与本次构建，预览或执行后仍可更换 Bean。 */
+    @Override public com.dlz.db.internal.items.JdbcItem jdbcSql() {
+        java.util.Map<String, Object> explicit = new java.util.HashMap<>(getPm().insertValues);
+        try {
+            getPm().insertValues.clear();
+            generatWithBean();
+            getPm().insertValues.putAll(explicit);
+            return getPm().jdbcSql();
+        } finally {
+            getPm().insertValues.clear();
+            getPm().insertValues.putAll(explicit);
+        }
+    }
     @Override
     protected void wrapValues(List<Field> fields, T bean) {
         fields.forEach(field -> {
