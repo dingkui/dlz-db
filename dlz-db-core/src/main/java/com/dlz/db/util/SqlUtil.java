@@ -242,6 +242,7 @@ public class SqlUtil {
         Long _pageSize = page.getSize();
 
         if (page.getSize() == 0) {
+            _pageSize = null;
             _begin = null;
             _end = null;
         } else {

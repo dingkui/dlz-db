@@ -51,8 +51,8 @@ public class Page<T> extends Sort<Page> implements Serializable {
     public int pageNo() { return (int) current; }
     public int pageSize() { return (int) size; }
     public int pages() { return (int) pages; }
-    public boolean hasNext() { return current < pages; }
-    public boolean hasPrevious() { return current > 1; }
+    public boolean hasNext() { return size > 0 && current < pages; }
+    public boolean hasPrevious() { return size > 0 && current > 1; }
 
 
     public static <T> Page<T> build(Order... order) {
@@ -79,6 +79,7 @@ public class Page<T> extends Sort<Page> implements Serializable {
     }
 
     public Page<T> setSize(long size) {
+        if (size < 0) throw new IllegalArgumentException("每页大小不能小于零，零表示不分页");
         if (size > 5000) {
             size = 5000;
         }
@@ -113,14 +114,15 @@ public class Page<T> extends Sort<Page> implements Serializable {
     }
 
     private Page<T> cnt() {
-        if (size <= 0) {
-            setPages(1);
-            setCurrent(0);
+        if (size == 0) {
+            // 不分页时直接更新状态，避免 setter 重新进入 cnt。
+            pages = 1;
+            current = 0;
             return this;
         }
         pages = total % size == 0 ? total / size : total / size + 1;
         if (pages > 0 && current > pages) {
-            setCurrent(pages);
+            current = pages;
         }
         return this;
     }
