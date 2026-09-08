@@ -51,6 +51,8 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
             return this;
         }
         updateSets.put(paraName, value);
+        // 直接赋值覆盖此前同字段的 Map 值。
+        mappedValues.remove(paraName);
         return this;
     }
 
@@ -74,14 +76,14 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
         });
         return this;
     }
-    /** Map/Bean 字段统一筛选；显式 set(column, value) 始终优先并允许写 NULL。 */
+    /** Map 字段在构建时筛选，通过后覆盖此前的直接赋值。 */
     Map<String, Object> valuesForBuild(DbOptions options) {
         UpdateNullFieldPoint point = options.getPointBindings()
                 .single(UpdateNullFieldPoint.class);
         boolean includeNull = point != null && point.chooseUpdateNullFields(
                 new CrudContext(DbOperation.UPDATE,
                         getTableName(), getEntityType(), options)) == NullFieldMode.INCLUDE;
-        Map<String, Object> values = new HashMap<>();
+        Map<String, Object> values = new HashMap<>(updateSets);
         List<String> primaryKeys = mappedValues.isEmpty() || ignore != null
                 ? null : getTableInfo().getPrimaryKeys();
         com.dlz.db.internal.bean.IdInfo idInfo = mappedValues.isEmpty() || ignore != null || getEntityType() == null
@@ -93,7 +95,6 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
                         || idInfo != null && name.equals(idInfo.getDbName());
             if (!skip) values.put(name, value);
         });
-        values.putAll(updateSets);
         return values;
     }
 

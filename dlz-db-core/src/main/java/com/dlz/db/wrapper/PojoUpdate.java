@@ -49,6 +49,8 @@ public class PojoUpdate<T> extends APojoQuery<PojoUpdate<T>, T, TableUpdate> imp
             getPm().mappedValues.clear();
             getPm().where(where);
             generatWithBean();
+            // Bean 自动字段让位于直接赋值，随后恢复调用者的 Map 值。
+            getPm().mappedValues.keySet().removeAll(explicit.keySet());
             getPm().updateSets.putAll(explicit);
             getPm().mappedValues.putAll(mapped);
             return getPm().jdbcSql();
