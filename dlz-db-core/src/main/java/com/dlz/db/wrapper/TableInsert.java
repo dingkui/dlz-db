@@ -99,7 +99,7 @@ public class TableInsert extends AParaTable implements IExecutorInsert {
                 if (result.hasFailure()) {
                     break;
                 }
-            } catch (Throwable cause) {
+            } catch (Exception cause) {
                 result.failed(start, cause);
                 break;
             }

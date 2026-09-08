@@ -97,7 +97,7 @@ public class DbBatch {
                 );
                 result.completed(start, counts);
                 if (result.hasFailure()) break;
-            } catch (Throwable cause) {
+            } catch (Exception cause) {
                 result.failed(start, cause);
                 break;
             }

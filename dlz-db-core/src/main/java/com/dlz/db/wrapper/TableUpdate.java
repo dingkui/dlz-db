@@ -135,7 +135,7 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
                 if (result.hasFailure()) {
                     break;
                 }
-            } catch (Throwable cause) {
+            } catch (Exception cause) {
                 result.failed(start, cause);
                 break;
             }

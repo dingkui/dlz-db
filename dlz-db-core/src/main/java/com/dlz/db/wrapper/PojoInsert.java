@@ -93,7 +93,7 @@ public class PojoInsert<T> extends AParaPojo<T, TableInsert> implements IExecuto
                 if (result.hasFailure()) {
                     break;
                 }
-            } catch (Throwable cause) {
+            } catch (Exception cause) {
                 result.failed(start, cause);
                 break;
             }

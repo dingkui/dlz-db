@@ -135,7 +135,7 @@ public class PojoUpdate<T> extends APojoQuery<PojoUpdate<T>, T, TableUpdate> imp
                 if (result.hasFailure()) {
                     break;
                 }
-            } catch (Throwable cause) {
+            } catch (Exception cause) {
                 result.failed(start, cause);
                 break;
             }
