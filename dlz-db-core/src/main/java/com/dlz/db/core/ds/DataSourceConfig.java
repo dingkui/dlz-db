@@ -1,6 +1,7 @@
 package com.dlz.db.core.ds;
 
 import com.dlz.db.dialect.DbDialect;
+import com.dlz.db.internal.holder.PojoCache;
 import com.dlz.db.dialect.DialectRegistry;
 import com.dlz.db.dialect.SchemaDialect;
 import com.dlz.db.dialect.rowMapper.ResultMapRowMapper;
@@ -50,6 +51,7 @@ public class DataSourceConfig {
 
     /** 初始化与替换使用同一把锁；替换前由调用方结束旧数据源的使用并关闭。 */
     public synchronized void setDataSource(DataSource dataSource) {
+        PojoCache.clearDataSource(this);
         com.dlz.db.internal.holder.DBHolder.clearSequenceCache(this);
         this.dataSource = dataSource;
         this.sequenceDataSource = null;
@@ -104,6 +106,7 @@ public class DataSourceConfig {
 
     /** 关闭当前实例；后续访问仍按原约定重新创建。调用方须先停止使用旧连接。 */
     public synchronized void close() throws Exception {
+        PojoCache.clearDataSource(this);
         sequenceDataSource = null;
         com.dlz.db.internal.holder.DBHolder.clearSequenceCache(this);
         if (dataSource != null) {

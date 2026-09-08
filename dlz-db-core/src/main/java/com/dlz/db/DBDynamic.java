@@ -160,7 +160,10 @@ public class DBDynamic {
             final DataSourceConfig v = new DataSourceConfig(defaultProperties);
             v.setDataSource(dataSource);
             DataSourceConfig previous = configPool.put(name, v);
-            if (previous != null) com.dlz.db.internal.holder.DBHolder.clearSequenceCache(previous);
+            if (previous != null) {
+                com.dlz.db.internal.holder.DBHolder.clearSequenceCache(previous);
+                com.dlz.db.internal.holder.PojoCache.clearDataSource(previous);
+            }
             Connection connection = null;
             try {
                 if (dataSource instanceof HikariDataSource) {
