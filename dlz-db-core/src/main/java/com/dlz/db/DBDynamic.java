@@ -222,6 +222,7 @@ public class DBDynamic {
      * 删除数据源
      */
     public synchronized boolean removeDataSource(String name) {
+        // 只移除本次取得的旧配置，关闭期间允许注册同名新配置。
         DataSourceConfig config = configPool.remove(name);
         if (config != null) {
             try {
@@ -230,8 +231,6 @@ public class DBDynamic {
             } catch (Exception e) {
                 log.warn("关闭数据源时发生错误", e);
                 return false;
-            } finally {
-                configPool.remove(name);
             }
         }
         return false;
