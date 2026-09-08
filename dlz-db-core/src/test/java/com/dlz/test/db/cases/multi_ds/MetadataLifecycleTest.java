@@ -75,6 +75,18 @@ class MetadataLifecycleTest extends BaseDBTest {
         DB.ds.setDataSource(property(ONE));
         assertEquals(0,entries(old));assertNotSame(old,config(ONE));
     }
+    @Test void replacingDefaultSourceReleasesPreviousConfiguration() throws Exception {
+        javax.sql.DataSource original=DB.ds.getDataSource();
+        try {
+            DB.ds.setDefaultDataSource(source(ONE));
+            DataSourceConfig previous=DB.ds.getCurrentConfig();
+            PojoCache.getTableInfo(TABLE);
+            assertTrue(entries(previous)>0);
+            DB.ds.setDefaultDataSource(source(TWO));
+            assertEquals(0,entries(previous));
+            assertNotNull(PojoCache.getTableInfo(TABLE));
+        } finally {DB.ds.setDefaultDataSource(original);}
+    }
     @Test void closeFailureStillReleasesCachedReferences() throws Exception {
         DataSourceConfig old=config(ONE);
         FailingSource failing=new FailingSource();failing.setUrl(property(ONE).getUrl());

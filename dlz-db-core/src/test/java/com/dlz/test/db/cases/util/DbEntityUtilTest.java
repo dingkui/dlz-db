@@ -1,6 +1,10 @@
 package com.dlz.test.db.cases.util;
 
 import com.dlz.db.internal.holder.PojoCache;
+import com.dlz.db.DB;
+import com.dlz.db.core.anno.TableName;
+import com.dlz.db.exception.DbException;
+import org.junit.jupiter.api.BeforeEach;
 import com.dlz.db.internal.bean.IdInfo;
 import com.dlz.kit.exception.SystemException;
 import com.dlz.test.db.config.BaseDBTest;
@@ -19,22 +23,38 @@ import static org.junit.jupiter.api.Assertions.*;
 @DisplayName("数据库实体工具测试")
 @Slf4j
 class DbEntityUtilTest extends BaseDBTest {
+    @TableName("metadata_entity_without_id")
+    public static class NoIdEntity { public String name; }
+
+    @BeforeEach void createNoIdTable() {
+        DB.jdbc.execute("CREATE TABLE IF NOT EXISTS metadata_entity_without_id(name TEXT)");
+    }
+
 
     @Test
     @DisplayName("测试 getIdName - 获取主键名")
     void testGetIdName() {
-        // 这里需要一个带有 @TableId 注解的实体类
-        // 由于没有具体的实体类，这里只测试异常情况
+        // 表真实存在，但实体没有可辨识的主键。
         assertThrows(SystemException.class, () -> {
-            PojoCache.getIdFieldName(String.class);
+            PojoCache.getIdFieldName(NoIdEntity.class);
         });
     }
 
     @Test
     @DisplayName("测试 getIdInfo - 获取主键信息")
     void testGetIdInfo() {
-        // 这里需要一个带有 @TableId 注解的实体类
-        assertNull(PojoCache.getIdInfo(String.class));
+        assertNull(PojoCache.getIdInfo(NoIdEntity.class));
+    }
+
+    @TableName("metadata_missing_table")
+    public static class MissingEntity { public Long id; }
+
+    @Test void missingTableKeepsTheDatabaseFailure() {
+        DB.jdbc.execute("DROP TABLE IF EXISTS metadata_missing_table");
+        DB.ds.clearMetadata("metadata_missing_table");
+        DbException failure=assertThrows(DbException.class, () -> PojoCache.getIdInfo(MissingEntity.class));
+        assertNotNull(failure.getCause());
+        assertTrue(failure.getCause() instanceof java.sql.SQLException);
     }
 
     @Test
