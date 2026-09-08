@@ -1,10 +1,8 @@
 package com.dlz.db.wrapper;
 
 import com.dlz.db.internal.inf.IExecutorInsert;
-import com.dlz.db.interceptor.DbPlugin;
 import com.dlz.db.model.BatchResult;
 import com.dlz.db.internal.para.AParaTable;
-import com.dlz.db.internal.holder.DBHolder;
 import com.dlz.db.internal.holder.PojoCache;
 import com.dlz.db.util.DbConvertUtil;
 import com.dlz.kit.fn.DlzFn;
@@ -16,7 +14,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * 构造单表的添加操作sql
@@ -76,26 +73,23 @@ public class TableInsert extends AParaTable implements IExecutorInsert {
         }
         final String tableName = getTableName();
         final HashMap<String, Integer> dbColumns = PojoCache.getTableColumnsInfo(tableName);
-        String sql = WrapperBuildUtil.buildInsertSql(tableName, dbColumns);
-
-        // Table 批量插入走原生 JDBC（buildInsertSql(dbColumns) + batch）
-        final String logicDeleteField = DbPlugin.getLogicDeleteField(tableName);
-        final HashMap<String, Integer> fields = new LinkedHashMap<>(dbColumns.size());
-        dbColumns.forEach((column, type) -> fields.put(DbConvertUtil.toFieldName(column), type));
+        final com.dlz.db.option.DbOptions options = WrapperBuildUtil.batchInsertOptions(this);
+        final java.util.List<String> columns = new java.util.ArrayList<>(dbColumns.keySet());
 
         for (int start = 0; start < valueBeans.size(); start += batchSize) {
             int end = Math.min(valueBeans.size(), start + batchSize);
             final List<JSONMap> items = valueBeans.subList(start, end);
             try {
-                List<Object[]> paramValues = items.stream()
-                        .map(value -> {
-                            if (logicDeleteField != null) {
-                                value.set(logicDeleteField, 0);
-                            }
-                            return WrapperBuildUtil.buildInsertParams(value, fields);
-                        })
-                        .collect(Collectors.toList());
-                result.completed(start, DBHolder.getSqlExecutor().batch(sql, paramValues));
+                List<Map<String, Object>> rows = new java.util.ArrayList<>(items.size());
+                for (JSONMap value : items) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    value.forEach((name, item) -> {
+                        String column = DbConvertUtil.toDbName(name);
+                        if (dbColumns.containsKey(column)) row.put(column, item);
+                    });
+                    rows.add(row);
+                }
+                result.completed(start, WrapperBuildUtil.executeBatchInsert(tableName, null, columns, rows, options));
                 if (result.hasFailure()) {
                     break;
                 }

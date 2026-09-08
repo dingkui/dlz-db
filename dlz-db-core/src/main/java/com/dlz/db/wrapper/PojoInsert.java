@@ -2,10 +2,8 @@ package com.dlz.db.wrapper;
 
 import com.dlz.db.core.anno.IdType;
 import com.dlz.db.internal.inf.IExecutorUDI;
-import com.dlz.db.interceptor.DbPlugin;
 import com.dlz.db.model.BatchResult;
 import com.dlz.db.internal.para.AParaPojo;
-import com.dlz.db.internal.holder.DBHolder;
 import com.dlz.db.internal.holder.PojoCache;
 import com.dlz.db.internal.bean.IdInfo;
 import com.dlz.kit.fn.DlzFn2;
@@ -83,10 +81,8 @@ public class PojoInsert<T> extends AParaPojo<T, TableInsert> implements IExecuto
                 .stream()
                 .filter(field -> !databaseAutoId || idField != field)
                 .collect(Collectors.toList());
-        String sql = WrapperBuildUtil.buildInsertSql(dbName, fields);
-
-        // Pojo 批量插入走原生 JDBC（buildInsertSql(fields) + batch），不经过 TableInsert.buildInsertSql
-        final Field logicDeleteField = DbPlugin.getLogicDeleteField(dbName, beanClass);
+        final com.dlz.db.option.DbOptions options = WrapperBuildUtil.batchInsertOptions(getPm());
+        final List<String> columns = fields.stream().map(PojoCache::getDbName).collect(Collectors.toList());
 
         for (int start = 0; start < valueBeans.size(); start += batchSize) {
             int end = Math.min(valueBeans.size(), start + batchSize);
@@ -95,15 +91,16 @@ public class PojoInsert<T> extends AParaPojo<T, TableInsert> implements IExecuto
                 if (generateId) {
                     WrapperBuildUtil.fillAutoIds(dbName, idInfo, items);
                 }
-                List<Object[]> paramValues = items.stream()
-                        .map(value -> {
-                            if (logicDeleteField != null) {
-                                FieldReflections.setValue(value, logicDeleteField, 0);
-                            }
-                            return WrapperBuildUtil.buildInsertParams(value, fields);
-                        })
-                        .collect(Collectors.toList());
-                result.completed(start, DBHolder.getSqlExecutor().batch(sql, paramValues));
+                List<java.util.Map<String, Object>> rows = new java.util.ArrayList<>(items.size());
+                for (T value : items) {
+                    java.util.Map<String, Object> row = new java.util.LinkedHashMap<>();
+                    for (Field field : fields) {
+                        Object item = FieldReflections.getValue(value, field);
+                        if (item != null) row.put(PojoCache.getDbName(field), item);
+                    }
+                    rows.add(row);
+                }
+                result.completed(start, WrapperBuildUtil.executeBatchInsert(dbName, beanClass, columns, rows, options));
                 if (result.hasFailure()) {
                     break;
                 }

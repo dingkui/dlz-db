@@ -237,11 +237,15 @@ public class WrapperBuildUtil {
      * 将各桩点贡献的字段值并入插入字段（调用点已设置的同名字段优先）。
      */
     private static void applyInsertFieldPoints(String tableName, Map<String, Object> insertValues, DbOptions effective) {
+        applyInsertFieldPoints(tableName, null, insertValues, effective);
+    }
+
+    static void applyInsertFieldPoints(String tableName, Class<?> entityType, Map<String, Object> insertValues, DbOptions effective) {
         final List<InsertFieldPoint> points = effective.getPointBindings().merge(InsertFieldPoint.class);
         if (points.isEmpty()) {
             return;
         }
-        final FieldContext context = new FieldContext(DbOperation.INSERT, tableName, null,
+        final FieldContext context = new FieldContext(DbOperation.INSERT, tableName, entityType,
                 new ArrayList<>(insertValues.keySet()));
         for (InsertFieldPoint point : points) {
             FieldContribution contribution = point.contributeInsertFields(context);
@@ -289,6 +293,45 @@ public class WrapperBuildUtil {
         return false;
     }
 
+
+    /** 批量 INSERT 只接入字段补充，固定列路径不接受单条空值策略。 */
+    static DbOptions batchInsertOptions(AParaTable<?> maker) {
+        DbOptions effective = DBHolder.effectiveOptions(maker, DbOperation.INSERT);
+        for (DbOption option : effective.asList()) {
+            if (!option.supports(DbOperation.INSERT) || !(option instanceof InsertFieldPoint)
+                    || option instanceof com.dlz.db.option.point.InsertNullFieldPoint) {
+                throw new DbParameterException("批量插入仅支持字段补充选项，不支持：" + option.key());
+            }
+        }
+        return effective;
+    }
+
+    /** 每个分批先补齐字段再组装同一列集合，不修改调用方对象。 */
+    static int[] executeBatchInsert(String table, Class<?> entityType, List<String> baseColumns,
+                                    List<Map<String, Object>> rows, DbOptions options) {
+        HashMap<String, Integer> metadata = PojoCache.getTableColumnsInfo(table);
+        HashMap<String, Integer> columns = new java.util.LinkedHashMap<>();
+        for (String column : baseColumns) columns.put(column, metadata.get(column));
+        for (Map<String, Object> row : rows) {
+            applyInsertFieldPoints(table, entityType, row, options);
+            for (String column : row.keySet()) {
+                if (!metadata.containsKey(column)) {
+                    throw new DbParameterException("批量插入字段不存在：" + table + "." + column);
+                }
+                columns.putIfAbsent(column, metadata.get(column));
+            }
+        }
+        List<Object[]> params = new ArrayList<>(rows.size());
+        for (Map<String, Object> row : rows) {
+            Object[] values = new Object[columns.size()];
+            int index = 0;
+            for (Map.Entry<String, Integer> column : columns.entrySet()) {
+                values[index++] = TableColumnMapper.cover(column.getValue(), row.get(column.getKey()));
+            }
+            params.add(values);
+        }
+        return DBHolder.getSqlExecutor().batch(buildInsertSql(table, columns), params);
+    }
 
     public static String buildInsertSql(String dbName, List<Field> fields) {
         DbConvertUtil.validateDbName(dbName, "表名");
