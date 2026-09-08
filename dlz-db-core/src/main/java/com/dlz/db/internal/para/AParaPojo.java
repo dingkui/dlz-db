@@ -22,7 +22,7 @@ public abstract class AParaPojo<T,P extends ParaMap> implements ISqlPara, DbOpti
     protected T valueBean;
     protected T queryBean;
     private final String tableName;
-    private final List<Field> fields;
+
     private boolean isGenerator = false;
     private DbOptions dbOptions = DbOptions.EMPTY;
     @Getter
@@ -55,7 +55,7 @@ public abstract class AParaPojo<T,P extends ParaMap> implements ISqlPara, DbOpti
         }
         this.valueBean =null;
         tableName= PojoCache.getTableName(beanClass);
-        fields= PojoCache.getBeanFields(beanClass);
+
     }
 
     /** 当前构造器持有的 bean（从 Class 构造时为 null）。 */
@@ -69,6 +69,7 @@ public abstract class AParaPojo<T,P extends ParaMap> implements ISqlPara, DbOpti
 
     protected void generatWithBean() {
         if (!isGenerator) {
+            List<Field> fields = PojoCache.getBeanFields(beanClass);
             if(valueBean != null){
                 wrapValues(fields, valueBean);
             }

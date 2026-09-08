@@ -16,7 +16,7 @@ public abstract class AParaTable<T extends AParaTable> extends ParaMap<T>
         implements ISqlPara, DbOptionAware {
     private static final long serialVersionUID = 8374167270612933157L;
     private final String tableName;
-    private transient volatile TableInfo tableInfo;
+
 
 
     protected AParaTable(String tableName) {
@@ -31,17 +31,7 @@ public abstract class AParaTable<T extends AParaTable> extends ParaMap<T>
      * 按需取得当前数据源下的完整表元数据。普通不依赖元数据的 Wrapper 不会触发数据库查询。
      */
     public final TableInfo getTableInfo() {
-        TableInfo local = tableInfo;
-        if (local == null) {
-            synchronized (this) {
-                local = tableInfo;
-                if (local == null) {
-                    local = PojoCache.getTableInfo(tableName);
-                    tableInfo = local;
-                }
-            }
-        }
-        return local;
+        return PojoCache.getTableInfo(tableName);
     }
 
     public abstract String getSql();

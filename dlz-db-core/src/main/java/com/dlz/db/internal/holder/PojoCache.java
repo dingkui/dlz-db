@@ -36,11 +36,11 @@ import java.util.stream.Collectors;
 public class PojoCache {
     private static final CacheMap<Class<?>, String> tableNameCache = new CacheMap<>();
     private static final CacheMap<Field, String> dbNameCache = new CacheMap<>();
-    private static final CacheMap<String, List<Field>> tableFieldCache = new CacheMap<>();
-    private static final CacheMap<String, TableInfo> tableInfoCache = new CacheMap<>();
-    private static final CacheMap<String, HashMap<String, Integer>> tableColumnsInfoCache = new CacheMap<>();
-    private static final CacheMap<Class<?>, IdInfo> idFieldCache = new CacheMap<>();
-    private static final CacheMap<Class<?>, Field> deletedFieldCache = new CacheMap<>();
+    private static final CacheMap<MetadataKey, List<Field>> tableFieldCache = new CacheMap<>();
+    private static final CacheMap<MetadataKey, TableInfo> tableInfoCache = new CacheMap<>();
+    private static final CacheMap<MetadataKey, HashMap<String, Integer>> tableColumnsInfoCache = new CacheMap<>();
+    private static final CacheMap<MetadataKey, IdInfo> idFieldCache = new CacheMap<>();
+    private static final CacheMap<MetadataKey, Field> deletedFieldCache = new CacheMap<>();
 
     public static void clearAll() {
         tableInfoCache.clear();
@@ -223,19 +223,42 @@ public class PojoCache {
      * （带缓存）取得当前数据源下的完整表元数据快照。
      */
     public static TableInfo getTableInfo(String tableName) {
-        final String cacheKey = getTableInfoCacheKey(tableName);
+        final MetadataKey cacheKey = metadataKey(tableName, null, null);
         return tableInfoCache.getAndSet(cacheKey, () ->
                 DB.ds.getSchemaDialect().getTableInfo(tableName).snapshot()
         );
     }
 
-    private static String getTableInfoCacheKey(String tableName) {
-        final DataSourceConfig config = DB.ds.getCurrentConfig();
-        final String schema = config.getSchema() == null ? "" : config.getSchema();
-        return config.getName() + "@" + System.identityHashCode(config.getDataSource())
-                + ":" + schema + ":" + tableName;
+    /** 依赖表结构的结果必须同时区分配置、数据源实例、schema、表、实体和字段用途。 */
+    private static MetadataKey metadataKey(String table, Class<?> entity, String field) {
+        DataSourceConfig config = DB.ds.getCurrentConfig();
+        return new MetadataKey(config, config.getDataSource(), config.getSchema(), table, entity, field);
     }
 
+    private static final class MetadataKey {
+        final DataSourceConfig config;
+        final javax.sql.DataSource source;
+        final String schema, table, field;
+        final Class<?> entity;
+        MetadataKey(DataSourceConfig config, javax.sql.DataSource source, String schema,
+                    String table, Class<?> entity, String field) {
+            this.config = config; this.source = source; this.schema = schema;
+            this.table = table; this.entity = entity; this.field = field;
+        }
+        @Override public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof MetadataKey)) return false;
+            MetadataKey key = (MetadataKey) other;
+            return config == key.config && source == key.source && entity == key.entity
+                    && java.util.Objects.equals(schema, key.schema)
+                    && java.util.Objects.equals(table, key.table)
+                    && java.util.Objects.equals(field, key.field);
+        }
+        @Override public int hashCode() {
+            return java.util.Objects.hash(System.identityHashCode(config), System.identityHashCode(source),
+                    schema, table, entity, field);
+        }
+    }
     /**
      * （带缓存）取得数据库表字段信息。
      * 兼容旧 API：key 为数据库列名，value 为 JDBC 类型。
@@ -243,7 +266,7 @@ public class PojoCache {
      * @param tableName 表名
      */
     public static HashMap<String, Integer> getTableColumnsInfo(String tableName) {
-        final String cacheKey = getTableInfoCacheKey(tableName);
+        final MetadataKey cacheKey = metadataKey(tableName, null, null);
         return tableColumnsInfoCache.getAndSet(cacheKey, () ->
                 DBHolder.getSqlExecutor().getTableColumnsInfo(tableName)
         );
@@ -256,7 +279,7 @@ public class PojoCache {
      */
     public static List<Field> getBeanFields(Class<?> beanClass) {
         String tableName = getTableName(beanClass);
-        return tableFieldCache.getAndSet(tableName, () -> {
+        return tableFieldCache.getAndSet(metadataKey(tableName, beanClass, null), () -> {
             HashMap<String, Integer> tableColumnsInfo = getTableColumnsInfo(tableName);
             if (tableColumnsInfo == null) {
                 // 仅失败分支注入调用方，MdcContext 自动恢复 MDC，避免残留
@@ -314,7 +337,7 @@ public class PojoCache {
      * @return 主键 Field；若不存在返回 null
      */
     public static IdInfo getIdInfo(Class<?> beanClass) {
-        return idFieldCache.getAndSet(beanClass, () -> {
+        return idFieldCache.getAndSet(metadataKey(getTableName(beanClass), beanClass, null), () -> {
             List<Field> fields = getBeanFields(beanClass);
             if (fields == null) {
                 return null;
@@ -360,7 +383,7 @@ public class PojoCache {
     }
 
     public static Field getLogicDeleteInfo(Class<?> beanClass,String logicDeleteFileName) {
-        final Field field = deletedFieldCache.computeIfAbsent(beanClass,k -> {
+        final Field field = deletedFieldCache.computeIfAbsent(metadataKey(getTableName(beanClass), beanClass, logicDeleteFileName),k -> {
             List<Field> fields = getBeanFields(beanClass);
             if (fields == null) {
                 return null;
