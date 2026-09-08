@@ -68,7 +68,8 @@ public class PojoCache {
                 if (columnName == null) columnName = AnnoProxies.MybatisPlusTableField.value(field);
             }
             if (StringUtils.isEmpty(columnName)) columnName = field.getName();
-            columnName = getDbName(columnName);            if (log.isDebugEnabled()) {
+            columnName = getDbName(columnName);
+            if (log.isDebugEnabled()) {
                 log.debug("字段：{} 对应数据库字段：{}", field.getDeclaringClass().getName() + "." + field.getName(), columnName);
             }
             return columnName;
