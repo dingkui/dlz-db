@@ -53,7 +53,7 @@ public class ParaMap<ME extends ParaMap> implements Serializable , ISqlPara, ICh
      * @param value
           */
     public ME addPara(String key, Object value) {
-		para.put(key, value == null ? "" : value);
+		para.put(key, value);
         return (ME)me();
     }
     public <T> ME addPara(DlzFn<T, ?> column, Object value){

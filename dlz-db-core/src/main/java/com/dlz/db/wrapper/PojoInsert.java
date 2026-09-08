@@ -25,7 +25,8 @@ public class PojoInsert<T> extends AParaPojo<T, TableInsert> implements IExecuto
     private DlzFn2<String, Object,Boolean> ignore = (name, value) -> value==null;
     public PojoInsert(Class<T> valueBean) {
         super(valueBean);
-        setPm(new TableInsert(getTableName()));
+        // 空值是否写入由 Pojo 的 ignore 统一决定，内层不再重复过滤。
+        setPm(new TableInsert(getTableName()).ignore((name, value) -> false));
     }
 
     @Override
