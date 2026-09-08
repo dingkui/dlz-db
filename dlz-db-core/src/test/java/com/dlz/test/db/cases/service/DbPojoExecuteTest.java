@@ -9,9 +9,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.lang.reflect.Field;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -24,22 +22,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class DbPojoExecuteTest extends BaseDBTest {
 
     @BeforeAll
-    static void initTestTable() throws Exception {
-        // 为内部类 TestAutoEntity 预置表字段信息到缓存中
-        HashMap<String, Integer> tableColumns = new HashMap<>();
-        tableColumns.put("id", -5);      // BIGINT
-        tableColumns.put("NAME", 12);    // VARCHAR
-        tableColumns.put("AGE", 4);      // INTEGER
-
-        // 通过反射获取 PojoCache 的 tableColumnsInfoCache 字段
-        Field cacheField = PojoCache.class.getDeclaredField("tableColumnsInfoCache");
-        cacheField.setAccessible(true);
-        @SuppressWarnings("unchecked")
-        java.util.concurrent.ConcurrentHashMap<String, HashMap<String, Integer>> cache =
-                (java.util.concurrent.ConcurrentHashMap<String, HashMap<String, Integer>>) cacheField.get(null);
-        
-        // 注册 TEST_AUTO_ENTITY 表的字段信息
-        cache.put("TEST_AUTO_ENTITY", tableColumns);
+    static void initTestTable() {
+        // 使用真实元数据入口预热，不向私有缓存写入已经失效的字符串键。
+        assertNotNull(PojoCache.getTableColumnsInfo(PojoCache.getTableName(TestAutoEntity.class)));
     }
 
     // ==================== 插入操作测试 ====================
