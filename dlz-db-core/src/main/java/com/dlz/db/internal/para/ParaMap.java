@@ -1,5 +1,6 @@
 package com.dlz.db.internal.para;
 
+import com.dlz.db.exception.DbParameterException;
 import com.dlz.db.internal.inf.IChained;
 import com.dlz.db.internal.inf.ISqlPara;
 import com.dlz.db.model.Page;
@@ -15,6 +16,8 @@ import lombok.Setter;
 
 import java.io.Serializable;
 import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
 
 public class ParaMap<ME extends ParaMap> implements Serializable , ISqlPara, IChained<ME>, DbOptionAware {
     private static final long serialVersionUID = 8374167270612933157L;
@@ -26,6 +29,7 @@ public class ParaMap<ME extends ParaMap> implements Serializable , ISqlPara, ICh
 
     @Getter
     private final JSONMap para = new JSONMap();
+    private final Set<String> scopedParaKeys = new HashSet<>();
 
     @Getter
     private DbOptions dbOptions = DbOptions.EMPTY;
@@ -41,7 +45,27 @@ public class ParaMap<ME extends ParaMap> implements Serializable , ISqlPara, ICh
         sqlItem.setSqlKey(sqlKey);
     }
 
+    /** 本次插件绑定独立登记，避免被后续业务参数覆盖。 */
+    public void addScopedParas(Map<String, Object> values) {
+        for (String key : values.keySet()) {
+            if (para.containsKey(key) && !scopedParaKeys.contains(key)) {
+                throw new DbParameterException("插件绑定键与已有参数冲突：" + key);
+            }
+        }
+        para.putAll(values);
+        scopedParaKeys.addAll(values.keySet());
+    }
+
+    /** 每次重建 SQL 前释放上一轮内部绑定，不影响调用方参数。 */
+    public void clearScopedParas() {
+        scopedParaKeys.forEach(para::remove);
+        scopedParaKeys.clear();
+    }
+
     public ME addParas(Map<String, Object> map) {
+        for (String key : scopedParaKeys) {
+            if (map.containsKey(key)) throw new DbParameterException("参数与本次插件绑定键冲突：" + key);
+        }
         para.putAll(map);
         return me();
     }
@@ -53,6 +77,7 @@ public class ParaMap<ME extends ParaMap> implements Serializable , ISqlPara, ICh
      * @param value
           */
     public ME addPara(String key, Object value) {
+        if (scopedParaKeys.contains(key)) throw new DbParameterException("参数与本次插件绑定键冲突：" + key);
 		para.put(key, value);
         return (ME)me();
     }

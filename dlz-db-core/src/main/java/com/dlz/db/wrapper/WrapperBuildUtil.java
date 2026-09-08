@@ -1,6 +1,7 @@
 package com.dlz.db.wrapper;
 
 import com.dlz.db.internal.sql.SqlText;
+import com.dlz.db.internal.enums.DbBuildEnum;
 import com.dlz.db.util.SqlUtil;
 import com.dlz.db.internal.para.ParaMap;
 import com.dlz.db.option.point.UpdateNullFieldPoint;
@@ -187,7 +188,8 @@ public class WrapperBuildUtil {
     /** 将桩点片段作为独立子条件并入 WHERE（参数一并注册）。 */
     private static void appendWhereFragment(Condition where, SqlFragment fragment) {
         // 复用独立 SQL 条件的括号与可选片段处理，避免 OR 越过外层 AND。
-        where.sql(SqlText.compact(fragment.sql()).trim(), fragment.getParas());
+        Condition child = DbBuildEnum.scopedSql(where.getTableName(), fragment.sql(), fragment.getParas());
+        if (child != null) where.addChildren(child);
     }
 
     /**

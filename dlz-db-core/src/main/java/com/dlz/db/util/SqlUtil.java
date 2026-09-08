@@ -145,6 +145,7 @@ public class SqlUtil {
     public static SqlItem dealParm(ParaMap paraMap, int dealType) {
         SqlItem sqlItem = paraMap.getSqlItem();
         if (paraMap instanceof AParaTable) {
+            paraMap.clearScopedParas();
             WrapperBuildUtil.buildSql((AParaTable) paraMap);
         }
         String sql = sqlItem.getSqlDeal();

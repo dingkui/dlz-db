@@ -8,6 +8,8 @@ import com.dlz.kit.json.JSONMap;
  *
  * <p>由 {@link com.dlz.db.option.point.WherePoint} 等桩点返回，
  * 框架负责将其并入目标语句的条件树。
+ * <p>每个片段使用自己的参数展开并独立绑定；不同插件可以使用同名参数，
+ * 不会覆盖业务参数或其他片段的值。不会修改传入的参数 Map。
  *
  * <pre>
  * // 无参数片段（字面量）

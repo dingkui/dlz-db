@@ -2,11 +2,17 @@ package com.dlz.db.internal.enums;
 
 import com.dlz.db.internal.condition.Condition;
 import com.dlz.db.internal.holder.SqlHolder;
+import com.dlz.db.internal.para.ParaMap;
+import com.dlz.db.internal.sql.SqlText;
+import com.dlz.kit.util.JsonUtil;
 import com.dlz.db.util.SqlUtil;
 import com.dlz.kit.exception.SystemException;
 import com.dlz.kit.json.JSONMap;
 import com.dlz.kit.util.StringUtils;
 import lombok.AllArgsConstructor;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @AllArgsConstructor
 public enum DbBuildEnum {
@@ -20,6 +26,26 @@ public enum DbBuildEnum {
     private final String _sql;
 
 //    private static final Pattern PATTERN_INDEX = Pattern.compile("\\{(\\d+)\\}");
+
+    private static final Pattern PREPARED_PARAMETER = Pattern.compile("#\\{(\\w+[.\\w]*)\\}");
+
+    /** 插件片段独立展开和绑定，原始参数名不进入外层参数表。 */
+    public static Condition scopedSql(String tableName, String sqlText, JSONMap paras) {
+        Condition expanded = sql.build(tableName, SqlText.compact(sqlText).trim(), paras);
+        if (expanded == null) return null;
+        String sqlTextExpanded = expanded.getRunsql(new ParaMap<>());
+        Condition scoped = new Condition(tableName);
+        StringBuilder sqlResult = new StringBuilder();
+        Matcher matcher = PREPARED_PARAMETER.matcher(SqlText.code(sqlTextExpanded, true));
+        int start = 0;
+        while (matcher.find()) {
+            String key = KeyUtil.getKeyName("where_");
+            scoped.addScopedPara(key, JsonUtil.at(paras, matcher.group(1)));
+            sqlResult.append(sqlTextExpanded, start, matcher.start()).append("#{").append(key).append('}');
+            start = matcher.end();
+        }
+        return scoped.setRunSql(sqlResult.append(sqlTextExpanded.substring(start)).toString());
+    }
 
     public Condition build(String tableName,String sql, JSONMap paras) {
         switch (this) {

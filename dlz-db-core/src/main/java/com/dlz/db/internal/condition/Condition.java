@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 public class Condition implements ICondAndOr<Condition>, ICondAddByKey<Condition>, ICondAddByFn<Condition>, Cloneable {
     String runSql;
     JSONMap paras = new JSONMap();
+    private JSONMap scopedParas;
     List<Condition> children = new ArrayList<>();
     private DbBuildEnum builder;
     private final String tableName;
@@ -31,7 +32,7 @@ public class Condition implements ICondAndOr<Condition>, ICondAddByKey<Condition
         if (builder != null) {
 //            if (builder == DbBuildEnum.sql || builder == DbBuildEnum.apply) {
             if (builder == DbBuildEnum.sql) {
-                pm.addParas(paras);
+                bindParas(pm);
                 return;
             }
             if (children.isEmpty()) {
@@ -51,7 +52,7 @@ public class Condition implements ICondAndOr<Condition>, ICondAddByKey<Condition
             runSql = builder.buildSql(sub);
             return;
         }
-        pm.addParas(paras);
+        bindParas(pm);
     }
 
     public static Condition where(String tableName) {
@@ -65,6 +66,10 @@ public class Condition implements ICondAndOr<Condition>, ICondAddByKey<Condition
         Condition condition = new Condition(tableName);
         condition.builder = builder;
         condition.paras.putAll(paras);
+        if (scopedParas != null) {
+            condition.scopedParas = new JSONMap();
+            condition.scopedParas.putAll(scopedParas);
+        }
         for (Condition child : children) condition.children.add(child.clone());
         condition.runSql = runSql;
         return condition;
@@ -80,6 +85,17 @@ public class Condition implements ICondAndOr<Condition>, ICondAddByKey<Condition
         return this;
     }
 
+    private void bindParas(ParaMap pm) {
+        pm.addParas(paras);
+        if (scopedParas != null) pm.addScopedParas(scopedParas);
+    }
+
+    /** 记录插件内部绑定值，与调用方提供的命名参数区分。 */
+    public Condition addScopedPara(String key, Object value) {
+        if (scopedParas == null) scopedParas = new JSONMap();
+        scopedParas.put(key, value);
+        return this;
+    }
     public Condition addPara(String key, Object value) {
         paras.put(key, value);
         return this;
