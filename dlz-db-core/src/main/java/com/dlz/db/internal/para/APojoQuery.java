@@ -52,7 +52,7 @@ public abstract class APojoQuery<ME extends APojoQuery, T, PM extends AQuery>
         return me();
     }
     public ME where(T bean) {
-        this.valueBean = bean;
+        this.queryBean = bean;
         return me();
     }
 
