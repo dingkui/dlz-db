@@ -113,6 +113,7 @@ public class User {
 ~~~
 
 - `@TableId` 默认值是 `IdType.SEQ`，不要把它误认为数据库自增。
+- SQLite 业务事务内号段不足会报错。使用 SEQ 时，在事务外调用 `DB.pojo.prepareId(entity)` / `prepareIds(list)`，再于同一数据源事务内 `insert`；主键已赋值时不要用 `save/insertOrUpdateById`。预分配只填空主键，不执行业务 INSERT。
 - 数据库自增主键必须显式写 `@TableId(type = IdType.AUTO)`。
 - 其他可选策略包括 `INPUT`、`ASSIGN_ID`、`ASSIGN_UUID`。
 - Entity 放在哪个业务包、是否使用 Lombok 或 OpenAPI/Swagger 注解，不是 DLZ-DB 的强制规则。

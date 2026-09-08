@@ -90,3 +90,19 @@ mvn -B clean verify -Djacoco.skip=false
 | Solon 插件 | Solon Plugin 测试和 Solon Demo 构建 |
 | 公共 API 或 SPI | 完整构建、兼容性检查和文档同步 |
 | POM、插件或 CI | JDK 8 库任务及 JDK 17/21 完整任务 |
+
+## 号段 MySQL 专题测试
+
+默认测试使用 SQLite。真实 MySQL 号段测试单独提供 `mysql-sequence` profile，只有显式指定 `-Dtest=SegmentMysqlIT` 时才运行；该 profile 的驱动依赖仅用于测试。
+
+测试只接受名为 `dlz_seq_audit` 的独立数据库，**每个用例会重建其中的 `orders` 和 `sys_seq` 表**。使用临时本机 MySQL 实例，并通过环境变量提供连接信息，例如 PowerShell：
+
+```powershell
+$env:DLZ_SEQ_MYSQL_URL = 'jdbc:mysql://127.0.0.1:3306/dlz_seq_audit?useSSL=false&allowPublicKeyRetrieval=true'
+$env:DLZ_SEQ_MYSQL_PASSWORD = '临时测试实例的 root 密码'
+mvn -pl dlz-db-core -Pmysql-sequence '-Dtest=SegmentMysqlIT' test
+```
+
+测试连接使用 root 用户。示例中的关闭 TLS 参数只适用于临时本机实例；测试结束后由创建者清理实例和环境变量。
+
+专题覆盖同时初始化、四生成器混合批次竞争、关闭自动提交、业务写事务内补段后回滚、业务连接池占满时独立池取号、自定义主键列、旧 `step` 列兼容以及上界回退保护。JDBC 故障注入、SQLite 事务和 Spring 代理边界由默认回归套件覆盖。
