@@ -11,9 +11,11 @@ public final class OptionPointRegistry implements Serializable {
     public static final OptionPointRegistry EMPTY = builder().build();
 
     private final Map<Class<? extends OptionPoint>, OptionPointDefinition<?>> definitions;
+    private final List<OptionPointDefinition<?>> definitionList;
 
     private OptionPointRegistry(Map<Class<? extends OptionPoint>, OptionPointDefinition<?>> definitions) {
         this.definitions = definitions;
+        this.definitionList = Collections.unmodifiableList(new ArrayList<>(definitions.values()));
     }
 
     public static Builder builder() {
@@ -25,7 +27,7 @@ public final class OptionPointRegistry implements Serializable {
     }
 
     public List<OptionPointDefinition<?>> asList() {
-        return Collections.unmodifiableList(new ArrayList<>(definitions.values()));
+        return definitionList;
     }
 
     public boolean isEmpty() {

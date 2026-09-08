@@ -53,8 +53,8 @@ class ContextValueObjectsTest {
 
         FieldValue write = new FieldValue("name", "Alice");
         FieldContribution contribution = new FieldContribution(
-                Arrays.asList("id"), Arrays.asList(write));
-        assertEquals(Collections.singletonList("id"), contribution.getSelectedFields());
+                Arrays.asList(write));
+        assertThrows(IllegalArgumentException.class, () -> new FieldContribution(Arrays.asList("id"), Arrays.asList(write)));
         assertEquals(Collections.singletonList(write), contribution.getWriteValues());
         assertEquals(Collections.emptyList(), FieldContribution.EMPTY.getSelectedFields());
         assertEquals(Collections.emptyList(), new FieldContribution(null, null).getWriteValues());

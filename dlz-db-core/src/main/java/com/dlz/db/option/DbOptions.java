@@ -16,17 +16,19 @@ public final class DbOptions implements Serializable {
     private final DbOperation operation;
     private final Map<String, DbOption> options;
     private final OptionPointBindings pointBindings;
+    private final List<DbOption> optionList;
 
-    private DbOptions(DbOperation operation, Map<String, DbOption> options, boolean bindPoints) {
+    private DbOptions(DbOperation operation, Map<String, DbOption> options) {
         this.operation = operation;
         this.options = options;
-        this.pointBindings = bindPoints ? OptionPointBindings.bind(this, StandardOptionPoints.REGISTRY) : null;
+        this.optionList = Collections.unmodifiableList(new ArrayList<>(options.values()));
+        this.pointBindings = OptionPointBindings.bind(this, StandardOptionPoints.REGISTRY);
     }
 
     private static Map<DbOperation, DbOptions> createEmptyOptions() {
         Map<DbOperation, DbOptions> emptyOptions = new EnumMap<>(DbOperation.class);
         for (DbOperation operation : DbOperation.values()) {
-            emptyOptions.put(operation, new DbOptions(operation, Collections.emptyMap(), true));
+            emptyOptions.put(operation, new DbOptions(operation, Collections.emptyMap()));
         }
         return Collections.unmodifiableMap(emptyOptions);
     }
@@ -56,7 +58,7 @@ public final class DbOptions implements Serializable {
                 throw new DbParameterException("重复或冲突的DbOption: " + key);
             }
         }
-        return new DbOptions(operation, Collections.unmodifiableMap(resolved), true);
+        return new DbOptions(operation, Collections.unmodifiableMap(resolved));
     }
 
     public DbOperation getOperation() {
@@ -64,9 +66,7 @@ public final class DbOptions implements Serializable {
     }
 
     public OptionPointBindings getPointBindings() {
-        return pointBindings == null
-                ? OptionPointBindings.bind(this, StandardOptionPoints.REGISTRY)
-                : pointBindings;
+        return pointBindings;
     }
 
     public boolean has(DbOption option) {
@@ -87,7 +87,7 @@ public final class DbOptions implements Serializable {
     }
 
     public List<DbOption> asList() {
-        return Collections.unmodifiableList(new ArrayList<>(options.values()));
+        return optionList;
     }
 
     public boolean isEmpty() {

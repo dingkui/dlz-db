@@ -33,10 +33,10 @@ public final class OptionPointBindings implements Serializable {
 
         Map<Class<? extends OptionPoint>, List<DbOption>> classified = new LinkedHashMap<>();
         for (OptionPointDefinition<?> definition : registry.asList()) {
-            List<DbOption> matches = match(options, definition.getPointType());
             // 桩点未注册到当前操作时，Option 只是"不参与该桩点"，不视为错误：
             // 跨操作复用的 Option（如逻辑删除同时实现查询/插入/删除桩点）依赖此语义。
             if (definition.supports(options.getOperation())) {
+                List<DbOption> matches = match(options, definition.getPointType());
                 validateAndSort(definition, matches);
                 classified.put(definition.getPointType(),
                         Collections.unmodifiableList(new ArrayList<>(matches)));
@@ -115,12 +115,9 @@ public final class OptionPointBindings implements Serializable {
         return buckets.get(pointType);
     }
 
+    /** bind 已校验元素类型，桶本身不可变，读取时无需重复复制。 */
+    @SuppressWarnings("unchecked")
     private <P extends OptionPoint> List<P> typedBucket(Class<P> pointType) {
-        List<DbOption> options = bucket(pointType);
-        List<P> result = new ArrayList<>(options.size());
-        for (DbOption option : options) {
-            result.add(pointType.cast(option));
-        }
-        return Collections.unmodifiableList(result);
+        return (List<P>) (List<?>) bucket(pointType);
     }
 }

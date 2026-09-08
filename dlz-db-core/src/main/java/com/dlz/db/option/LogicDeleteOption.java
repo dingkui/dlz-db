@@ -108,8 +108,7 @@ public class LogicDeleteOption implements DbOption, WherePoint, InsertFieldPoint
         if (context.getFieldNames().contains(dbColumnName)) {
             return FieldContribution.EMPTY;
         }
-        return new FieldContribution(Collections.<String>emptyList(),
-                Collections.singletonList(new FieldValue(dbColumnName, markerValue(context.getOperation()))));
+        return new FieldContribution(Collections.singletonList(new FieldValue(dbColumnName, markerValue(context.getOperation()))));
     }
 
     // ==================== LogicDeleteValuePoint ====================
