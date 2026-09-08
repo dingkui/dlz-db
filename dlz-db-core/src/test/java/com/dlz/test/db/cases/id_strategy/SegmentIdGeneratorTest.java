@@ -23,6 +23,7 @@ public class SegmentIdGeneratorTest extends BaseDBTest {
     void setUp() {
         // 清理测试数据，确保每次测试环境干净
         // 清理号段记录
+        DBHolder.clearSequenceCache(DB.ds.getCurrentConfig());
         DB.jdbc.execute("DROP TABLE IF EXISTS sys_seq");
         DB.jdbc.execute("DELETE FROM TEST_AUTO_ID");
         final DataSourceProperty properties = new DataSourceProperty();
@@ -36,6 +37,7 @@ public class SegmentIdGeneratorTest extends BaseDBTest {
             DB.jdbc.execute("CREATE TABLE " + TEST_TABLE + " (id INTEGER PRIMARY KEY, name TEXT)");
 
             // 清理号段记录
+            DBHolder.clearSequenceCache(DB.ds.getCurrentConfig());
             DB.jdbc.execute("DROP TABLE IF EXISTS sys_seq");
         });
     }
@@ -43,7 +45,7 @@ public class SegmentIdGeneratorTest extends BaseDBTest {
     @Test
     @Order(1)
     void testAutoCreateTable() {
-        // 第一次调用 sequence 应该会自动创建 table_id_segment 表
+        // 第一次调用 sequence 应该会自动创建 sys_seq 表
         long maxId = DBHolder.sequence(TEST_TABLE, 10);
         Assertions.assertTrue(maxId >= 10, "首次取号应成功并返回终止值");
         log.info("Auto create table test passed, maxId: {}", maxId);
@@ -138,11 +140,11 @@ public class SegmentIdGeneratorTest extends BaseDBTest {
     @Test
     @Order(6)
     void testAutoRecoveryAfterRestart() {
-        // 模拟重启：清空内存缓存，但保留数据库记录
-        // 简单验证：再次取号应该从数据库最新值之后开始
-        long currentMax = DBHolder.sequence(TEST_TABLE, 1);
-        long nextMax = DBHolder.sequence(TEST_TABLE, 1);
-        Assertions.assertEquals(currentMax + 1, nextMax, "取号应保持绝对连续，不跳号");
+        com.dlz.db.internal.SegmentIdGenerator beforeRestart = new com.dlz.db.internal.SegmentIdGenerator(10);
+        Assertions.assertEquals(1, beforeRestart.nextId(TEST_TABLE, 1));
+        // 创建新生成器模拟进程重启，未消费的预留号码不能重新发出。
+        com.dlz.db.internal.SegmentIdGenerator afterRestart = new com.dlz.db.internal.SegmentIdGenerator(10);
+        Assertions.assertEquals(11, afterRestart.nextId(TEST_TABLE, 1));
     }
 
     @Test

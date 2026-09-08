@@ -21,12 +21,13 @@ public class SegmentIdGenerator {
     private final int defaultStep;
 
     public SegmentIdGenerator(int defaultStep) {
+        if (defaultStep <= 0) throw new IllegalArgumentException("号段步长必须大于 0");
         this.defaultStep = defaultStep;
     }
 
     public long nextId(String tableName, long count) {
         NativeSqlUtil.requireSafeTableName(tableName);
-        if (count <= 0) count = 1;
+        if (count <= 0 || count > Integer.MAX_VALUE) throw new IllegalArgumentException("取号数量必须在 1 到 Integer.MAX_VALUE 之间");
         com.dlz.db.core.ds.DataSourceConfig config = DB.ds.getCurrentConfig();
         SegmentKey key = new SegmentKey(config, config.getDataSource(), config.getSchema(), tableName);
         SegmentBuffer buffer = bufferMap.computeIfAbsent(key, k -> new SegmentBuffer(k.source, tableName, defaultStep));
@@ -68,10 +69,8 @@ public class SegmentIdGenerator {
             this.source = source;
             this.tableName = tableName;
             this.step = step;
-            // 初始化时获取第一个号段
-            long base = fetchFromDb(step);
-            this.max = base + step;
-            this.current = new AtomicLong(base + 1);
+            // 延迟到首次取号再访问数据库，大批量请求只申请一次号段。
+            this.current = new AtomicLong(1);
         }
 
         // ==================== 数据库操作 ====================
@@ -139,6 +138,7 @@ public class SegmentIdGenerator {
                     // 乐观路径：如果内存中有 max，尝试 CAS
                     if (this.max > 0) {
                         String sql = "UPDATE sys_seq SET id = id + ? WHERE k = ? AND id = ?";
+                        checkedUpper(this.max, step);
                         rows = update(sql, step, tableName, this.max);
                         if (rows == 1) return this.max; // 成功，返回旧 max 作为新号段起点
                     }
@@ -151,13 +151,14 @@ public class SegmentIdGenerator {
                         try {
                             Long maxId = getTableMaxId();
                             long realMax = maxId == null ? 0 : maxId;
-                            update("INSERT INTO sys_seq (k, id) VALUES (?, ?)", tableName, realMax + step);
+                            update("INSERT INTO sys_seq (k, id) VALUES (?, ?)", tableName, checkedUpper(realMax, step));
                             return realMax;
                         } catch (Exception e) {
                             log.debug("Insert conflict for table {}, retrying...", tableName);
                         }
                     } else {
                         // 记录存在，用查到的真实值 CAS
+                        checkedUpper(currentMax, step);
                         rows = update("UPDATE sys_seq SET id = id + ? WHERE k = ? AND id = ?", step, tableName, currentMax);
                         if (rows == 1) return currentMax;
                         log.debug("CAS conflict for table {} (currentMax={}), retrying...", tableName, currentMax);
@@ -197,6 +198,14 @@ public class SegmentIdGenerator {
             }
         }
 
+        private long checkedUpper(long base, int size) {
+            // 留出 Long.MAX_VALUE 作为游标结束值，避免最后一次领取使游标溢出。
+            if (base < 0 || base > Long.MAX_VALUE - 1 - size) {
+                throw new DbException("号段超过可分配范围: " + tableName, 1004);
+            }
+            return base + size;
+        }
+
         // ==================== id 分发（核心重构） ====================
 
         /**
@@ -225,23 +234,20 @@ public class SegmentIdGenerator {
 
                     int loadStep = (int) Math.max(this.step, count);
                     long oldMaxFromDb = fetchFromDb(loadStep);
-                    long newMax = oldMaxFromDb + loadStep;
-
+                    long newMax = checkedUpper(oldMaxFromDb, loadStep);
                     long resultEndId;
-
-                    // 【核心亮点：零浪费拼接】
                     if (oldMaxFromDb == this.max) {
-                        // DB 连续性成立：旧号段剩余 [cur, max] + 新号段首部 拼接
-                        long startId = current.get();
-                        resultEndId = startId + count - 1;
+                        // 补段期间仍可消费旧号段；原子领取，避免覆盖其他线程刚推进的游标。
+                        resultEndId = current.getAndAdd(count) + count - 1;
                     } else {
-                        // DB 连续性被破坏（如外部重置）：降级，放弃旧残余
-                        long startId = oldMaxFromDb + 1;
-                        resultEndId = startId + count - 1;
+                        if (oldMaxFromDb < this.max) {
+                            throw new DbException("号段上限发生回退，停止取号: " + tableName, 1004);
+                        }
+                        // 其他实例已领取中间号段，放弃旧尾段后从新号段开始。
+                        resultEndId = oldMaxFromDb + count;
+                        current.set(resultEndId + 1);
                     }
-
-                    // 统一更新内存状态
-                    this.current.set(resultEndId + 1);
+                    // 先推进游标再发布上限，快路径只能访问已经提交并领取完毕的区间。
                     this.max = newMax;
 
                     return resultEndId;
