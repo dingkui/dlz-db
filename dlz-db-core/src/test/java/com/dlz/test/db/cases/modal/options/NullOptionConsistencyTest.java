@@ -74,6 +74,17 @@ class NullOptionConsistencyTest extends BaseDBTest {
         DB.table.updateWrapper("null_option_no_pk").set(new JSONMap().set("label","new")).eq("note","note").execute();
         assertEquals("new",DB.jdbc.selectWrapper("SELECT label FROM null_option_no_pk").queryStr());
     }
+    @TableName("null_option_entity_no_pk") public static class NoConstraintRow {
+        @TableId(type=IdType.INPUT) public Long id=999L;
+        public String label="new";
+    }
+    @Test void entityIdIsExcludedEvenWithoutDatabaseConstraint() {
+        DB.jdbc.execute("CREATE TABLE IF NOT EXISTS null_option_entity_no_pk(id INTEGER,label TEXT)");
+        DB.jdbc.execute("DELETE FROM null_option_entity_no_pk");
+        DB.jdbc.execute("INSERT INTO null_option_entity_no_pk VALUES(1,'old'),(2,'old')");
+        DB.pojo.updateWrapper(NoConstraintRow.class).set(new NoConstraintRow()).eq("label","old").execute();
+        assertEquals(2,DB.jdbc.selectWrapper("SELECT COUNT(*) FROM null_option_entity_no_pk WHERE id IN (1,2) AND label='new'").queryLong());
+    }
     @Test void oneBuildConsultsDefaultsOnce() {
         AtomicInteger calls=new AtomicInteger();
         DbPlugin.registerInterceptor((op,table)-> {

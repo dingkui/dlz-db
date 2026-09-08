@@ -84,10 +84,13 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
         Map<String, Object> values = new HashMap<>();
         List<String> primaryKeys = mappedValues.isEmpty() || ignore != null
                 ? null : getTableInfo().getPrimaryKeys();
+        com.dlz.db.internal.bean.IdInfo idInfo = mappedValues.isEmpty() || ignore != null || getEntityType() == null
+                ? null : PojoCache.getIdInfo(getEntityType());
         mappedValues.forEach((name, value) -> {
             boolean skip = ignore != null ? ignore.apply(name, value)
                     : value == null && !includeNull
-                        || primaryKeys != null && primaryKeys.contains(name);
+                        || primaryKeys != null && primaryKeys.contains(name)
+                        || idInfo != null && name.equals(idInfo.getDbName());
             if (!skip) values.put(name, value);
         });
         values.putAll(updateSets);
