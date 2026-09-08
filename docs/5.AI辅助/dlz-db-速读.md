@@ -301,7 +301,7 @@ BatchResult jdbcResult = DB.batch.execute(sql, parameterArrays, 500);
 
 - Pojo/Table 批量插入会绑定全部可写列，普通 `null` 会写成 SQL `NULL`；启用逻辑删除时，可识别的逻辑删除值会被强制改成 `0`，并修改传入的 Entity 或 `JSONMap`。
 - Pojo/Table 批量更新会更新主键之外的全部映射列，`null` 会覆盖数据库值；每条数据都必须带真实主键。
-- 批量更新的 WHERE 只有主键，不会自动追加 `deleted = 0`。Pojo 中的旧值或 Table 缺失后补出的 `0` 都可能把已删除记录“复活”。部分字段更新或必须排除已删除记录时，改用带明确条件的 UPDATE Wrapper，或显式 `DB.batch.execute("... WHERE id = ? AND deleted = 0", ...)`。
+- 批量更新按主键定位，同时执行显式 WHERE 与插件过滤，默认会追加逻辑删除条件。支持 WHERE Option；未接入的空值 Option、额外 SET 或 Pojo Bean 值/条件会在写入前报错。部分字段更新仍应使用单条 UPDATE Wrapper 或显式 JDBC SQL。
 
 ## 11. 事务、多数据源与配置
 
