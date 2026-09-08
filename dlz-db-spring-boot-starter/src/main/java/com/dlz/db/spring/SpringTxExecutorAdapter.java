@@ -32,15 +32,28 @@ public class SpringTxExecutorAdapter implements ITxExecutor {
     @Override public DataSource getDataSource() { return dataSource; }
 
     @Override public boolean hasBinding(DataSource source) {
-        return TransactionSynchronizationManager.hasResource(source);
+        return TransactionSynchronizationManager.hasResource(unwrap(source));
+    }
+
+    @Override public Connection openIndependentConnection(DataSource source) throws java.sql.SQLException {
+        return unwrap(source).getConnection();
+    }
+
+    private DataSource unwrap(DataSource source) {
+        // 事务管理器也使用底层数据源作为绑定键；取号连接必须绕过事务感知代理。
+        while (source instanceof org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy) {
+            source = ((org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy) source).getTargetDataSource();
+            if (source == null) throw new IllegalArgumentException("数据源代理缺少底层数据源");
+        }
+        return source;
     }
 
     /** 底层兼容接口只管理连接绑定，不创建或清除线程级事务同步状态。 */
     @Override public void bind(DataSource source, Connection connection) {
-        TransactionSynchronizationManager.bindResource(source, new ConnectionHolder(connection));
+        TransactionSynchronizationManager.bindResource(unwrap(source), new ConnectionHolder(connection));
     }
 
     @Override public void unBind(DataSource source) {
-        TransactionSynchronizationManager.unbindResource(source);
+        TransactionSynchronizationManager.unbindResource(unwrap(source));
     }
 }

@@ -38,6 +38,14 @@ public interface ITxExecutor {
 
     DataSource getDataSource();
     boolean hasBinding(DataSource dataSource);
+
+    /**
+     * 打开由调用方独占并关闭的连接，不能返回业务事务已绑定的连接。
+     * 使用事务感知数据源代理的适配器，应覆盖此方法取得其底层数据源。
+     */
+    default Connection openIndependentConnection(DataSource source) throws java.sql.SQLException {
+        return source.getConnection();
+    }
     void bind(DataSource dataSource,Connection connection);
     void unBind(DataSource dataSource);
 

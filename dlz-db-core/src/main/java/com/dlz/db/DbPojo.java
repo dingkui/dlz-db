@@ -12,11 +12,15 @@ import com.dlz.db.wrapper.PojoInsert;
 import com.dlz.db.wrapper.PojoQuery;
 import com.dlz.db.wrapper.PojoUpdate;
 import com.dlz.db.internal.bean.IdInfo;
+import com.dlz.db.internal.holder.PojoCache;
+import com.dlz.db.core.anno.IdType;
+import com.dlz.db.wrapper.WrapperBuildUtil;
 import com.dlz.db.util.RequireUtil;
 import com.dlz.kit.fn.DlzFn;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -49,6 +53,31 @@ public class DbPojo {
 
     public <T> PojoDelete<T> deleteWrapper(Class<T> type) {
         return new PojoDelete(RequireUtil.requireType(type));
+    }
+
+    /**
+     * 在当前数据源上预分配 SEQ 主键，保留已有主键，不执行业务 INSERT。
+     * 应在业务事务外调用；随后使用 insert，不能使用根据主键选择更新的 save。
+     */
+    public <T> T prepareId(T entity) {
+        prepareIds(Collections.singletonList(RequireUtil.requireEntity(entity)));
+        return entity;
+    }
+
+    /** 批量预分配同一实体类型的 SEQ 主键；事务外分配后，可在事务内直接插入。 */
+    public <T> List<T> prepareIds(List<T> entities) {
+        RequireUtil.requireList(entities);
+        if (entities.isEmpty()) return entities;
+        Class<?> type = RequireUtil.requireEntity(entities.get(0)).getClass();
+        IdInfo idInfo = RequireUtil.requireIdInfo(type);
+        if (idInfo.getType() != IdType.SEQ) throw new IllegalArgumentException("预分配仅适用于 IdType.SEQ");
+        for (T entity : entities) {
+            if (RequireUtil.requireEntity(entity).getClass() != type) {
+                throw new IllegalArgumentException("预分配的实体类型必须一致");
+            }
+        }
+        WrapperBuildUtil.fillAutoIds(PojoCache.getTableName(type), idInfo, entities);
+        return entities;
     }
 
     public <T> T insert(T entity, DbOption... options) {

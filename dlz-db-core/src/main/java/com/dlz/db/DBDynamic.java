@@ -113,6 +113,15 @@ public class DBDynamic {
     }
 
     /**
+     * 为当前数据源配置独立取号连接池；须指向同一数据库和 schema，由调用方关闭。
+     * 传 null 恢复使用业务连接池。仅在初始化或停止旧取号任务后修改。
+     */
+    public void setSequenceDataSource(DataSource source) {
+        getCurrentConfig().setSequenceDataSource(source);
+    }
+
+
+    /**
      * 获取当前线程的数据源名称
      */
     public String getUsedDataSourceName() {

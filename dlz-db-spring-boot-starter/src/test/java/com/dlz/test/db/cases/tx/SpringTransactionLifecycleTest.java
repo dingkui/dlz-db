@@ -82,6 +82,36 @@ class SpringTransactionLifecycleTest {
         assertEquals(Arrays.asList("commit", "complete:0"), outer);
         assertFalse(TransactionSynchronizationManager.isSynchronizationActive());
     }
+    @Test void independentConnectionBypassesNestedTransactionAwareProxies() {
+        SQLiteDataSource ds = source("independent");
+        org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy proxy =
+                new org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy(
+                        new org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy(ds));
+        SpringTxExecutorAdapter adapter = new SpringTxExecutorAdapter(proxy);
+        JdbcTemplate jdbc = new JdbcTemplate(ds);
+        new TransactionTemplate(new DataSourceTransactionManager(ds)).execute(status -> {
+            jdbc.update("INSERT INTO t VALUES(1)");
+            assertTrue(adapter.hasBinding(proxy), "代理数据源也必须能识别底层业务事务");
+            try (java.sql.Connection independent = adapter.openIndependentConnection(proxy);
+                 java.sql.Statement statement = independent.createStatement()) {
+                independent.setAutoCommit(false);
+                try (java.sql.ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM t")) {
+                    assertTrue(result.next());
+                    assertEquals(0, result.getInt(1), "独立连接不能看到业务事务未提交的写入");
+                }
+                independent.commit();
+            } catch (java.sql.SQLException e) {
+                throw new AssertionError(e);
+            }
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM t", Integer.class));
+            status.setRollbackOnly();
+            return null;
+        });
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM t", Integer.class),
+                "独立连接提交不能提交或关闭业务事务");
+        assertFalse(adapter.hasBinding(proxy));
+    }
+
     private void register(List<String> events) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override public void afterCommit() { events.add("commit"); }

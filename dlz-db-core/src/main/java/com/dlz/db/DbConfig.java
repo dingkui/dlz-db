@@ -58,6 +58,13 @@ public final class DbConfig {
         return this;
     }
 
+    /** 设置号段最小预留数量，必须在手动初始化之前调用。 */
+    public synchronized DbConfig sequenceStep(int step) {
+        ensureMutable();
+        properties.setSequenceStep(step);
+        return this;
+    }
+
     public synchronized DbConfig columnNameConvertor(Function<String, String> convertor) {
         ensureMutable();
         require(convertor);

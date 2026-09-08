@@ -41,6 +41,14 @@ public class DlzDbProperties {
      * 数据库结构缓存时间，-1为不失效，单位为秒
      **/
     private int tableCacheTime = -1;
+    /** 号段最小预留数量；首次使用每张表时生效，批次更大时按批次数量预留。 */
+    private int sequenceStep = 1000;
+
+    public void setSequenceStep(int sequenceStep) {
+        if (sequenceStep <= 0) throw new IllegalArgumentException("号段步长必须大于 0");
+        this.sequenceStep = sequenceStep;
+    }
+
     /**
      * 逻辑删除字段
      **/

@@ -26,7 +26,7 @@ public class DBHolder {
     private static volatile ICommService service;
     private static volatile DlzDbProperties properties;
     private static volatile DlzDbAdapter dbAdapter;
-    private static SegmentIdGenerator segmentIdGenerator = new SegmentIdGenerator(1000);
+    private static final SegmentIdGenerator segmentIdGenerator = new SegmentIdGenerator(() -> getSqlConfig().getSequenceStep());
 
     /** 缓存适配器创建的 SQL 执行器，供数据库操作复用。 */
     public static ISqlExecutor getSqlExecutor() {
