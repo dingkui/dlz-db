@@ -39,6 +39,14 @@ class LogicDeleteContractTest extends BaseDBTest {
         DB.table.deleteById("option_delete_audit", 1, DeleteOption.LOGIC, new MarkerOption());
         assertEquals(9, DB.jdbc.selectWrapper("SELECT deleted FROM option_delete_audit WHERE id=1").queryLong());
     }
+    @Test void nullMarkerFromDeletePointIsWrittenAsProvided() {
+        DbPlugin.registerInterceptor(new LogicDeleteInterceptor("deleted"));
+        assertEquals(1, DB.table.deleteById("option_delete_audit", 1, DeleteOption.LOGIC,
+                new MarkerOption() {
+                    @Override public Object provideLogicDeleteValue(ValueContext context) { return null; }
+                }));
+        assertEquals(1, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM option_delete_audit WHERE id=1 AND deleted IS NULL").queryLong());
+    }
     @Test void incompletePointFailsInsteadOfDeleting() {
         assertThrows(DbParameterException.class, () -> DB.table.deleteById("option_delete_audit", 1,
                 new MarkerOption() { @Override public String getDbColumnName() { return null; } }));

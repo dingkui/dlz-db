@@ -95,6 +95,8 @@ public interface IExecutorDelete<ME extends IExecutorDelete>
                 null, null));
         final TableUpdate update = new TableUpdate(tableName)
                 .options(effective)
+                // 删除桩点已决定标记值，内部改写须完整写入，包括 NULL。
+                .ignore((name, value) -> false)
                 .set(logicOption.getDbColumnName(), markerValue)
                 .where(executor.where())
                 .setAllowFullQuery(executor.isAllowFullQuery());

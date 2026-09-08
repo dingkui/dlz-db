@@ -42,33 +42,24 @@ public class PojoUpdate<T> extends APojoQuery<PojoUpdate<T>, T, TableUpdate> imp
     /** 保留显式 SET/WHERE，Bean 产生的字段和条件只用于当前 SQL。 */
     @Override public JdbcItem jdbcSql() {
         Map<String, Object> explicit = new HashMap<>(getPm().updateSets);
-        Map<String, Object> mapped = new HashMap<>(getPm().mappedValues);
         com.dlz.db.internal.condition.Condition where = getPm().where();
         try {
             getPm().updateSets.clear();
-            getPm().mappedValues.clear();
             getPm().where(where);
             generatWithBean();
-            // Bean 自动字段让位于直接赋值，随后恢复调用者的 Map 值。
-            getPm().mappedValues.keySet().removeAll(explicit.keySet());
             getPm().updateSets.putAll(explicit);
-            getPm().mappedValues.putAll(mapped);
             return getPm().jdbcSql();
         } finally {
             getPm().updateSets.clear();
-            getPm().mappedValues.clear();
             getPm().updateSets.putAll(explicit);
-            getPm().mappedValues.putAll(mapped);
             getPm().where(where);
         }
     }
     @Override
     protected void wrapValues(List<Field> fields, T bean) {
-        Map<String, Object> values = new HashMap<>();
         for (Field field : fields) {
-            values.put(PojoCache.getDbName(field), FieldReflections.getValue(bean, field));
+            getPm().set(PojoCache.getDbName(field), FieldReflections.getValue(bean, field));
         }
-        getPm().set(values);
     }
 
 

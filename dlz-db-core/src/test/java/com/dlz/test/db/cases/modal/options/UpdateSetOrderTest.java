@@ -6,26 +6,26 @@ import com.dlz.db.core.anno.TableId;
 import com.dlz.db.core.anno.TableName;
 import com.dlz.db.interceptor.DbPlugin;
 import com.dlz.db.interceptor.SqlBuildInterceptor;
-import com.dlz.db.option.DbOperation;
-import com.dlz.db.option.DbOptions;
-import com.dlz.db.option.UpdateOption;
+import com.dlz.db.option.*;
 import com.dlz.db.wrapper.PojoUpdate;
+import com.dlz.db.wrapper.TableInsert;
 import com.dlz.db.wrapper.TableUpdate;
 import com.dlz.kit.json.JSONMap;
 import com.dlz.test.db.config.BaseDBTest;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** 混合赋值按调用顺序覆盖；Map 过滤和 Pojo 自动字段仍遵守各自规则。 */
+/** 所有赋值入口只保留最终值，过滤后不回退到旧值。 */
 class UpdateSetOrderTest extends BaseDBTest {
-    private static final String TABLE = "update_set_order";
+    private static final String TABLE = "update_set_final_value";
     private List<SqlBuildInterceptor> plugins;
 
     @TableName(TABLE)
@@ -33,6 +33,7 @@ class UpdateSetOrderTest extends BaseDBTest {
         @TableId(type = IdType.INPUT)
         public Long id;
         public String label;
+        public String memo = "bean memo";
 
         public Row(long id, String label) {
             this.id = id;
@@ -48,9 +49,9 @@ class UpdateSetOrderTest extends BaseDBTest {
     void prepare() {
         plugins = new ArrayList<>(DbPlugin.getInterceptors());
         DbPlugin.clearInterceptors();
-        DB.jdbc.execute("CREATE TABLE IF NOT EXISTS " + TABLE + "(id INTEGER PRIMARY KEY,label TEXT)");
+        DB.jdbc.execute("CREATE TABLE IF NOT EXISTS " + TABLE + "(id INTEGER PRIMARY KEY,label TEXT DEFAULT 'default',memo TEXT)");
         DB.jdbc.execute("DELETE FROM " + TABLE);
-        DB.jdbc.execute("INSERT INTO " + TABLE + " VALUES(1,'old'),(2,'old')");
+        DB.jdbc.execute("INSERT INTO " + TABLE + " VALUES(1,'old','old'),(2,'old','old')");
     }
 
     @AfterEach
@@ -64,7 +65,18 @@ class UpdateSetOrderTest extends BaseDBTest {
     }
 
     private Object label(long id) {
-        return DB.jdbc.one("SELECT label FROM " + TABLE + " WHERE id=?", id).get("label");
+        JSONMap row = DB.jdbc.one("SELECT label FROM " + TABLE + " WHERE id=?", id);
+        assertNotNull(row, "目标记录应当仍然存在");
+        return row.get("label");
+    }
+
+    private void setLabel(TableUpdate update, String form, String value) {
+        switch (form) {
+            case "direct": update.set("label", value); break;
+            case "map": update.set(values(value)); break;
+            case "lambda": update.set(Row::getLabel, value); break;
+            default: throw new IllegalArgumentException(form);
+        }
     }
 
     @Test
@@ -89,26 +101,43 @@ class UpdateSetOrderTest extends BaseDBTest {
         assertEquals("four", label(1));
     }
 
-    @Test
-    void laterMapNullUsesCurrentOptionAfterPreview() {
-        TableUpdate update = DB.table.updateWrapper(TABLE).set("label", "fallback").set(values(null)).eq("id", 1);
+    @ParameterizedTest
+    @CsvSource({"direct,direct", "direct,map", "direct,lambda",
+            "map,direct", "map,map", "map,lambda",
+            "lambda,direct", "lambda,map", "lambda,lambda"})
+    void lastNullUsesCurrentOptionForEverySetCombination(String first, String last) {
+        TableUpdate update = DB.table.updateWrapper(TABLE).set("memo", "changed").eq("id", 1);
+        setLabel(update, first, "discarded");
+        setLabel(update, last, null);
         update.jdbcSql();
         update.execute();
-        assertEquals("fallback", label(1));
+        assertEquals("old", label(1));
+        assertEquals("changed", DB.jdbc.one("SELECT memo FROM " + TABLE + " WHERE id=1").get("memo"));
 
         update.options(DbOptions.resolve(DbOperation.UPDATE, UpdateOption.INCLUDE_NULL)).execute();
         assertNull(label(1));
+        DB.jdbc.execute("UPDATE " + TABLE + " SET label='restored' WHERE id=1");
         update.options(DbOptions.resolve(DbOperation.UPDATE, UpdateOption.IGNORE_NULL)).execute();
-        assertEquals("fallback", label(1));
+        assertEquals("restored", label(1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"direct", "map", "lambda"})
+    void ignoredFinalValueNeverRestoresEarlierValue(String form) {
+        TableUpdate update = DB.table.updateWrapper(TABLE).set("memo", "changed")
+                .set("label", "earlier").set(values("middle")).eq("id", 1);
+        setLabel(update, form, "ignored");
+        update.ignore((name, value) -> "ignored".equals(value)).execute();
+        assertEquals("old", label(1));
+        update.ignore((name, value) -> false).execute();
+        assertEquals("ignored", label(1));
     }
 
     @Test
-    void ignoredLaterMapPreservesDirectValue() {
-        TableUpdate update = DB.table.updateWrapper(TABLE).set("label", "direct").set(values("mapped")).eq("id", 1);
-        update.ignore((name, value) -> true).execute();
-        assertEquals("direct", label(1));
-        update.ignore((name, value) -> false).execute();
-        assertEquals("mapped", label(1));
+    void globalNullOptionAlsoAppliesToDirectSet() {
+        DbPlugin.registerInterceptor((op, table) -> Collections.singletonList(UpdateOption.INCLUDE_NULL));
+        DB.table.updateWrapper(TABLE).set("label", null).eq("id", 1).execute();
+        assertNull(label(1));
     }
 
     @Test
@@ -118,34 +147,58 @@ class UpdateSetOrderTest extends BaseDBTest {
     }
 
     @Test
-    void laterDirectNullOverridesEarlierMap() {
-        DB.table.updateWrapper(TABLE).set(values("mapped")).set("label", null).eq("id", 1).execute();
+    void allIgnoredFieldsStillRejectEmptyUpdate() {
+        TableUpdate update = DB.table.updateWrapper(TABLE).set("label", "discarded").set(values(null)).eq("id", 1);
+        RuntimeException error = assertThrows(RuntimeException.class, update::execute);
+        assertTrue(error.getMessage().contains("更新字段信息未设置"));
+        assertEquals("old", label(1));
+        update.options(DbOptions.resolve(DbOperation.UPDATE, UpdateOption.INCLUDE_NULL)).execute();
         assertNull(label(1));
     }
 
     @Test
-    void lambdaAndMapFollowSameOrder() {
-        TableUpdate first = DB.table.updateWrapper(TABLE).eq("id", 1);
-        first.set(Row::getLabel, "lambda");
-        first.set(values("mapped")).execute();
-        assertEquals("mapped", label(1));
-
-        TableUpdate second = DB.table.updateWrapper(TABLE).set(values("mapped")).eq("id", 2);
-        second.set(Row::getLabel, "lambda");
-        second.execute();
-        assertEquals("lambda", label(2));
-    }
-
-    @Test
-    void pojoDirectValuesStillOverrideBeanAfterPreview() {
+    void pojoExplicitNullMasksBeanAndUsesCurrentOption() {
         PojoUpdate<Row> update = DB.pojo.updateWrapper(Row.class).set("label", null)
                 .set(new Row(1, "bean")).eq("id", 1);
         update.jdbcSql();
         update.set(new Row(1, "changed")).execute();
+        assertEquals("old", label(1));
+        update.options(DbOptions.resolve(DbOperation.UPDATE, UpdateOption.INCLUDE_NULL));
+        update.execute();
         assertNull(label(1));
 
         DB.pojo.updateWrapper(Row.class).set(new Row(2, "bean"))
                 .set("label", "direct").eq("id", 2).execute();
         assertEquals("direct", label(2));
+    }
+
+    @Test
+    void primaryKeyProtectionAlsoUsesOneRule() {
+        DB.table.updateWrapper(TABLE).set("id", 10).set("label", "direct").eq("id", 1).execute();
+        DB.table.updateWrapper(TABLE).set(new JSONMap().set("id", 20).set("label", "mapped")).eq("id", 2).execute();
+        assertEquals("direct", label(1));
+        assertEquals("mapped", label(2));
+
+        DB.table.updateWrapper(TABLE).set("id", 10).ignore((name, value) -> value == null).eq("id", 1).execute();
+        assertEquals("direct", label(10));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"direct", "map", "lambda"})
+    void insertFinalNullIsOmittedOrBoundWithoutRestoringOldValue(String form) {
+        TableInsert insert = DB.table.insertWrapper(TABLE).value("id", 3).value("label", "discarded");
+        switch (form) {
+            case "direct": insert.value("label", null); break;
+            case "map": insert.value(values(null)); break;
+            case "lambda": insert.value(Row::getLabel, null); break;
+            default: throw new IllegalArgumentException(form);
+        }
+        insert.jdbcSql();
+        insert.execute();
+        assertEquals("default", label(3));
+
+        insert.value("id", 4).options(DbOptions.resolve(DbOperation.INSERT, InsertOption.INCLUDE_NULL));
+        insert.execute();
+        assertNull(label(4));
     }
 }

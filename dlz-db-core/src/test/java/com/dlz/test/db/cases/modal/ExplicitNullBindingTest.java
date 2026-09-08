@@ -21,7 +21,8 @@ class ExplicitNullBindingTest extends BaseDBTest {
         return DB.jdbc.selectWrapper("SELECT (label IS NULL)+(amount IS NULL) FROM explicit_null_case WHERE id=?", id).queryInt();
     }
     @Test void explicitTableSetBindsJdbcNullInsteadOfAnEmptyString() {
-        DB.table.updateWrapper("explicit_null_case").set("label", null).set("amount", null).eq("id", 1).execute();
+        DB.table.updateWrapper("explicit_null_case").options(DbOptions.resolve(DbOperation.UPDATE, UpdateOption.INCLUDE_NULL))
+                .set("label", null).set("amount", null).eq("id", 1).execute();
         assertEquals(2, nullCount(1));
     }
     @Test void includeNullOptionsWorkForPojoInsertAndUpdate() {

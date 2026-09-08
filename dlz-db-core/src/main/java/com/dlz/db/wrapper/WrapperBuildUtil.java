@@ -158,7 +158,7 @@ public class WrapperBuildUtil {
 
     /** 固定列批量更新仍按主键匹配，额外条件与本次插件过滤共同限制目标行。 */
     static JdbcItem buildBatchWhere(TableUpdate maker) {
-        if (!maker.updateSets.isEmpty() || !maker.mappedValues.isEmpty()) {
+        if (!maker.updateSets.isEmpty()) {
             throw new DbParameterException("批量更新使用每条数据的完整字段，不支持同时设置 SET 值");
         }
         DbOptions effective = DBHolder.effectiveOptions(maker, DbOperation.UPDATE);

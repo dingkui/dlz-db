@@ -59,9 +59,13 @@ class NullOptionConsistencyTest extends BaseDBTest {
         DB.table.insert(TABLE,row(1),InsertOption.IGNORE_NULL);
         assertEquals("default",label(1));
     }
-    @Test void explicitSetAndIgnoreKeepTheirPriority() {
+    @Test void customIgnoreAppliesToEveryUpdateValue() {
         DB.jdbc.execute("INSERT INTO "+TABLE+" VALUES(1,'old','note')");
-        DB.table.updateWrapper(TABLE).set(row(1)).ignore((name,value)->true).set("label",null).eq("id",1).execute();
+        TableUpdate update=DB.table.updateWrapper(TABLE).set(row(1)).set("label",null).eq("id",1);
+        update.options(DbOptions.resolve(DbOperation.UPDATE,UpdateOption.INCLUDE_NULL));
+        update.ignore((name,value)->"id".equals(name)||value==null).execute();
+        assertEquals("old",label(1));
+        update.ignore((name,value)->"id".equals(name)).execute();
         assertNull(label(1));
         TableInsert insert=DB.table.insertWrapper(TABLE).value(row(2)).ignore((name,value)->value==null);
         insert.options(DbOptions.resolve(DbOperation.INSERT,InsertOption.INCLUDE_NULL));

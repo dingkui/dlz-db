@@ -39,7 +39,6 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
     private static final long serialVersionUID = 8374167270612933157L;
     final Map<String, Object> updateSets = new HashMap<>();
 
-    final Map<String, Object> mappedValues = new HashMap<>();
     private DlzFn2<String, Object,Boolean> ignore;
     public TableUpdate(String tableName) {
         super(tableName);
@@ -51,8 +50,6 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
             return this;
         }
         updateSets.put(paraName, value);
-        // 直接赋值覆盖此前同字段的 Map 值。
-        mappedValues.remove(paraName);
         return this;
     }
 
@@ -70,25 +67,22 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
      * @param setValues
      */
     public TableUpdate set(Map<String, Object> setValues) {
-        setValues.forEach((name, value) -> {
-            String column = PojoCache.getDbName(name);
-            if (PojoCache.isColumnExists(getTableName(), column)) mappedValues.put(column, value);
-        });
+        setValues.forEach(this::set);
         return this;
     }
-    /** Map 字段在构建时筛选，通过后覆盖此前的直接赋值。 */
+    /** 所有入口只保留最后赋值；构建时统一筛选，被忽略的字段不恢复旧值。 */
     Map<String, Object> valuesForBuild(DbOptions options) {
         UpdateNullFieldPoint point = options.getPointBindings()
                 .single(UpdateNullFieldPoint.class);
         boolean includeNull = point != null && point.chooseUpdateNullFields(
                 new CrudContext(DbOperation.UPDATE,
                         getTableName(), getEntityType(), options)) == NullFieldMode.INCLUDE;
-        Map<String, Object> values = new HashMap<>(updateSets);
-        List<String> primaryKeys = mappedValues.isEmpty() || ignore != null
+        Map<String, Object> values = new HashMap<>();
+        List<String> primaryKeys = updateSets.isEmpty() || ignore != null
                 ? null : getTableInfo().getPrimaryKeys();
-        com.dlz.db.internal.bean.IdInfo idInfo = mappedValues.isEmpty() || ignore != null || getEntityType() == null
+        com.dlz.db.internal.bean.IdInfo idInfo = updateSets.isEmpty() || ignore != null || getEntityType() == null
                 ? null : PojoCache.getIdInfo(getEntityType());
-        mappedValues.forEach((name, value) -> {
+        updateSets.forEach((name, value) -> {
             boolean skip = ignore != null ? ignore.apply(name, value)
                     : value == null && !includeNull
                         || primaryKeys != null && primaryKeys.contains(name)
