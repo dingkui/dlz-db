@@ -102,7 +102,7 @@ public final class SqlText {
             int end = sql.indexOf("" + close + '\'', start + 3);
             return end < 0 ? length : end + 2;
         }
-        if (c == '\'' || c == '"' || c == '`' || (bracketIdentifiers && c == '[')) {
+        if (c == '\'' || c == '"' || c == '`' || bracketIdentifiers && c == '[') {
             char close = c == '[' ? ']' : c;
             for (int i = start + 1; i < length; i++) {
                 char next = sql.charAt(i);

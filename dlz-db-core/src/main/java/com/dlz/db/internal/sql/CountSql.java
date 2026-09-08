@@ -21,7 +21,7 @@ public final class CountSql {
             code = SqlText.code(sql, true);
         }
         String first = SqlText.firstKeyword(sql);
-        if ((!first.equals("SELECT") && !first.equals("WITH")) || WRITES.matcher(code).find()) throw unsupported();
+        if (!first.equals("SELECT") && !first.equals("WITH") || WRITES.matcher(code).find()) throw unsupported();
         int depth = 0, select = -1, order = -1;
         boolean limited = false;
         Matcher tokens = TOKENS.matcher(code);

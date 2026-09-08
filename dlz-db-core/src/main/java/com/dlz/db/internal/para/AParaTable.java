@@ -2,7 +2,6 @@ package com.dlz.db.internal.para;
 
 import com.dlz.db.internal.inf.ISqlPara;
 import com.dlz.db.option.DbOptionAware;
-import com.dlz.db.option.DbOptions;
 import com.dlz.db.internal.holder.PojoCache;
 import com.dlz.db.internal.bean.TableInfo;
 import com.dlz.db.util.DbConvertUtil;

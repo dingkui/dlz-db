@@ -103,7 +103,7 @@ public class SqlUtil {
         }
         StringBuilder sbRunSql = new StringBuilder();
         int beginIndex = 0;
-        Matcher mat = PATTERN_PARA.matcher(com.dlz.db.internal.sql.SqlText.code(jdbcSql, true));
+        Matcher mat = PATTERN_PARA.matcher(SqlText.code(jdbcSql, true));
         int index = 0;
         while (mat.find()) {
             if (index >= paraList.length) {

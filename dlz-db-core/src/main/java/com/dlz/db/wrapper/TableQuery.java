@@ -2,11 +2,9 @@ package com.dlz.db.wrapper;
 
 import com.dlz.db.internal.inf.IExecutorQuery;
 import com.dlz.db.internal.inf.ISqlPage;
-import com.dlz.db.internal.mapper.name.IConvertorToFieldName;
 import com.dlz.db.model.Page;
 import com.dlz.db.internal.para.AQuery;
 import com.dlz.db.internal.holder.PojoCache;
-import com.dlz.db.internal.holder.SqlRunThreadHolder;
 import com.dlz.db.util.DbConvertUtil;
 import com.dlz.kit.fn.DlzFn;
 import lombok.extern.slf4j.Slf4j;

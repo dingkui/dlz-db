@@ -5,7 +5,6 @@ import com.dlz.db.internal.mapper.name.NameConvertNative;
 import com.dlz.db.model.Page;
 import com.dlz.db.model.ResultMap;
 import com.dlz.db.internal.holder.DBHolder;
-import com.dlz.db.internal.holder.SqlRunThreadHolder;
 
 import java.util.List;
 import com.dlz.db.option.*;
