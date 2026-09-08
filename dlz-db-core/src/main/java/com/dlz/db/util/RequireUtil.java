@@ -83,7 +83,7 @@ public class RequireUtil {
         List<JSONMap> maps = new ArrayList<>(values.size());
         for (Object value : values) {
             if (!(value instanceof Map)) throw new DbParameterException("table batch values must be Map");
-            maps.add(new JSONMap(value));
+            maps.add(new JSONMap((Map<?, ?>) value));
         }
         return maps;
     }

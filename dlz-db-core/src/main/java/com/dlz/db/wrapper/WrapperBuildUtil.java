@@ -249,7 +249,9 @@ public class WrapperBuildUtil {
         for (InsertFieldPoint point : points) {
             FieldContribution contribution = point.contributeInsertFields(context);
             for (FieldValue value : contribution.getWriteValues()) {
-                insertValues.putIfAbsent(value.getFieldName(), value.getValue());
+                if (!insertValues.containsKey(value.getFieldName())) {
+                    insertValues.put(value.getFieldName(), value.getValue());
+                }
             }
         }
     }
