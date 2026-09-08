@@ -1,6 +1,9 @@
 package com.dlz.db.internal.inf;
 
 import com.dlz.db.interceptor.DbPlugin;
+import com.dlz.db.exception.DbParameterException;
+import com.dlz.db.internal.holder.PojoCache;
+import com.dlz.db.util.DbConvertUtil;
 import com.dlz.db.internal.holder.DBHolder;
 import com.dlz.db.internal.holder.SqlRunThreadHolder;
 import com.dlz.db.internal.para.ParaMap;
@@ -47,13 +50,23 @@ public interface IExecutorDelete<ME extends IExecutorDelete>
     default int execute() {
         try {
             final DbOptions effective = DbPlugin.effectiveOptions(DbOperation.DELETE, getTableName(), userOptions(this));
-            final LogicDeleteOption logicOption = effective.get(LogicDeleteOption.class);
-            if (logicOption != null
-                    && logicOption.appliesTo(getTableName())
-                    && !isPhysicalMode(getTableName(), effective)) {
-                return rewriteAsLogicDelete(this, effective, logicOption);
+            DeleteModePoint modePoint = effective.getPointBindings().single(DeleteModePoint.class);
+            DeleteMode mode = modePoint == null ? null : modePoint.chooseDeleteMode(
+                    new CrudContext(DbOperation.DELETE, getTableName(), null, effective));
+            LogicDeleteValuePoint valuePoint = effective.getPointBindings().single(LogicDeleteValuePoint.class);
+            if (mode != DeleteMode.PHYSICAL && !SqlRunThreadHolder.isIgnoreLogicDelete() && valuePoint != null) {
+                String column = valuePoint.getDbColumnName();
+                if (column == null || column.trim().isEmpty()) {
+                    throw new DbParameterException("逻辑删除选项未提供数据库列名");
+                }
+                if (PojoCache.isColumnExists(getTableName(), column)) {
+                    return rewriteAsLogicDelete(this, effective, valuePoint);
+                }
             }
-            // 无逻辑删除桩点生效，走物理 DELETE
+            if (mode == DeleteMode.LOGICAL) {
+                throw new DbParameterException("表[" + getTableName() + "]无法执行指定的逻辑删除");
+            }
+            // 未显式要求逻辑删除时，保持原有默认删除规则。
             return DBHolder.doDb(this, effective, s -> s.execute(this));
         } finally {
             SqlRunThreadHolder.removeLogicDeleteSetting();
@@ -75,10 +88,10 @@ public interface IExecutorDelete<ME extends IExecutorDelete>
     }
 
     /** 逻辑删除改写：DELETE → UPDATE 逻辑删除标记=1。 */
-    static int rewriteAsLogicDelete(IExecutorDelete<?> executor, DbOptions effective, LogicDeleteOption logicOption) {
+    static int rewriteAsLogicDelete(IExecutorDelete<?> executor, DbOptions effective, LogicDeleteValuePoint logicOption) {
         final String tableName = executor.getTableName();
         final Object markerValue = logicOption.provideLogicDeleteValue(new ValueContext(
-                DbOperation.DELETE, tableName, logicOption.getFieldName(), logicOption.getDbColumnName(),
+                DbOperation.DELETE, tableName, DbConvertUtil.toFieldName(logicOption.getDbColumnName()), logicOption.getDbColumnName(),
                 null, null));
         final TableUpdate update = new TableUpdate(tableName)
                 .options(effective)
