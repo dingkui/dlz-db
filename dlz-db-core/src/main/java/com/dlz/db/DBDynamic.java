@@ -105,9 +105,18 @@ public class DBDynamic {
         return getCurrentConfig();
     }
 
-    /**
-     * 获取当前线程的数据源
-     */
+    /** 清理当前数据源的全部表结构和派生映射；下次使用时重新加载。 */
+    public void clearMetadata() {
+        com.dlz.db.internal.holder.PojoCache.clearDataSource(getCurrentConfig());
+    }
+
+    /** 清理当前数据源、当前 schema 下指定表的结构和派生映射。 */
+    public void clearMetadata(String table) {
+        DataSourceConfig config = getCurrentConfig();
+        com.dlz.db.internal.holder.PojoCache.clearTable(config, config.getSchema(), table);
+    }
+
+    /** 获取当前线程的数据源。 */
     public DataSource getDataSource() {
         return getConfig().getDataSource();
     }

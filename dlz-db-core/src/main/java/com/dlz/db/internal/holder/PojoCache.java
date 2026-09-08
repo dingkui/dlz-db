@@ -58,6 +58,14 @@ public class PojoCache {
         clear(key -> key.config == config);
     }
 
+    /** DDL 完成后统一失效该表的结构和派生映射。 */
+    public static void clearTable(DataSourceConfig config, String schema, String table) {
+        java.util.Objects.requireNonNull(config, "config");
+        DbConvertUtil.validateDbName(table, "表名");
+        clear(key -> key.config == config && java.util.Objects.equals(key.schema, schema)
+                && java.util.Objects.equals(key.table, table));
+    }
+
     private static void clear(Predicate<MetadataKey> matches) {
         synchronized (CACHE_LOCK) {
             metadataVersion++;
