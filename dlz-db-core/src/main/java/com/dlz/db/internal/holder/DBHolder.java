@@ -85,17 +85,43 @@ public class DBHolder {
         }
     }
 
+    private static final ThreadLocal<QueryExecution> QUERY_EXECUTION = new ThreadLocal<>();
+
+    /** 一次查询统一解析 Option，分页统计与列表共用；嵌套查询结束后恢复外层。 */
     public static <R> R doDb(IExecutorQuery<?> query, Function<ICommService, R> action) {
         return doDb(service -> {
-            DbOptions options = query.getDbOptions();
-            String table = query instanceof AParaTable ? ((AParaTable<?>) query).getTableName()
-                    : query instanceof AParaPojo ? ((AParaPojo<?, ?>) query).getTableName() : null;
-            if (table != null) options = DbPlugin.effectiveOptions(DbOperation.SELECT, table, options);
-            ConvertOption convert = options.get(ConvertOption.class);
-            if (convert == null) SqlRunThreadHolder.removeConvertorToFieldName();
-            else SqlRunThreadHolder.setConvertorToFieldName(convert.getConvertor());
-            return action.apply(service);
+            QueryExecution previous = QUERY_EXECUTION.get();
+            try {
+                Object para = query instanceof AParaPojo ? ((AParaPojo<?, ?>) query).getPm() : query;
+                AParaTable<?> maker = para instanceof AParaTable ? (AParaTable<?>) para : null;
+                DbOptions options = maker == null ? query.getDbOptions()
+                        : DbPlugin.effectiveOptions(DbOperation.SELECT, maker.getTableName(), query.getDbOptions());
+                QUERY_EXECUTION.set(new QueryExecution(maker, options));
+                ConvertOption convert = options.get(ConvertOption.class);
+                if (convert == null) SqlRunThreadHolder.removeConvertorToFieldName();
+                else SqlRunThreadHolder.setConvertorToFieldName(convert.getConvertor());
+                return action.apply(service);
+            } finally {
+                if (previous == null) QUERY_EXECUTION.remove(); else QUERY_EXECUTION.set(previous);
+            }
         });
+    }
+
+    /** SQL 构建复用当前查询的有效选项；独立构建和其他操作现场解析。 */
+    public static DbOptions effectiveOptions(AParaTable<?> maker, DbOperation operation) {
+        QueryExecution execution = QUERY_EXECUTION.get();
+        return operation == DbOperation.SELECT && execution != null && execution.maker == maker
+                ? execution.options
+                : DbPlugin.effectiveOptions(operation, maker.getTableName(), maker.getDbOptions());
+    }
+
+    private static final class QueryExecution {
+        final AParaTable<?> maker;
+        final DbOptions options;
+        QueryExecution(AParaTable<?> maker, DbOptions options) {
+            this.maker = maker;
+            this.options = options;
+        }
     }
     public static <R> R doDao(Function<ISqlExecutor, R> s) {
         return s.apply(getSqlExecutor());

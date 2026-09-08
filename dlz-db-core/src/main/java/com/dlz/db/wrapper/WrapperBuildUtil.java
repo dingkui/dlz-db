@@ -1,7 +1,6 @@
 package com.dlz.db.wrapper;
 
 import com.dlz.db.core.anno.IdType;
-import com.dlz.db.interceptor.DbPlugin;
 import com.dlz.db.internal.condition.Condition;
 import com.dlz.db.internal.mapper.dbtype.TableColumnMapper;
 import com.dlz.db.option.DbOperation;
@@ -70,19 +69,20 @@ public class WrapperBuildUtil {
      *
      */
     public static void buildSql(AParaTable maker) {
+        DbOptions effective = DBHolder.effectiveOptions(maker, operation(maker));
         maker.getSqlItem().setSqlKey(maker.getSql());
         maker.addPara(MAKER_TABLE_NAME, maker.getTableName());
         if (maker instanceof AQuery) {
-            buildWhere((AQuery) maker);
+            buildWhere((AQuery) maker, effective);
         }
         if (maker instanceof TableQuery) {
             buildWhereColumns((TableQuery) maker);
-            SelectLockPoint lockPoint = maker.getDbOptions().getPointBindings()
+            SelectLockPoint lockPoint = effective.getPointBindings()
                     .single(SelectLockPoint.class);
 
             SelectLockMode lockMode = lockPoint == null ? SelectLockMode.NONE
                     : lockPoint.chooseSelectLock(new CrudContext(DbOperation.SELECT,
-                            maker.getTableName(), null, maker.getDbOptions()));
+                            maker.getTableName(), null, effective));
             maker.addPara(MAKER_OTHER_WHERE, selectLockSql(lockMode));
         }
 
@@ -90,7 +90,7 @@ public class WrapperBuildUtil {
             buildUpdateSql((TableUpdate) maker);
         }
         if (maker instanceof TableInsert) {
-            buildInsertSql((TableInsert) maker);
+            buildInsertSql((TableInsert) maker, effective);
         }
     }
 
@@ -102,15 +102,25 @@ public class WrapperBuildUtil {
         maker.addPara(MAKER_COLUMNS, maker.columns);
     }
 
+    private static DbOperation operation(AParaTable<?> maker) {
+        return maker instanceof TableInsert ? DbOperation.INSERT
+                : maker instanceof TableUpdate ? DbOperation.UPDATE
+                : maker instanceof TableDelete ? DbOperation.DELETE : DbOperation.SELECT;
+    }
+
     /**
      * 生成查询条件sql
      * <p>先应用拦截器供给的默认 Option 中实现的 {@link WherePoint} 桩点，
      * 再生成最终 WHERE 子句。
      */
     public static void buildWhere(AQuery maker) {
+        buildWhere(maker, DBHolder.effectiveOptions(maker, operation(maker)));
+    }
+
+    private static void buildWhere(AQuery maker, DbOptions effective) {
         // 应用桩点：逻辑删除/租户/权限 等自动注入 WHERE 条件
         Condition condition = maker.where().clone();
-        applyWherePoints(maker, condition);
+        applyWherePoints(maker, condition, effective);
         String where = condition.getRunsql(maker);
         if (!maker.isAllowFullQuery() && StringUtils.isEmpty(where)) {
             where = "WHERE false";
@@ -122,11 +132,8 @@ public class WrapperBuildUtil {
      * 应用 WherePoint 桩点：合并拦截器供给的默认 Option 与调用点 Option，
      * 将各桩点返回的 SQL 片段并入 WHERE 条件树。
      */
-    private static void applyWherePoints(AQuery maker, Condition condition) {
-        final DbOperation operation = maker instanceof TableUpdate ? DbOperation.UPDATE
-                : maker instanceof TableDelete ? DbOperation.DELETE
-                : DbOperation.SELECT;
-        final DbOptions effective = DbPlugin.effectiveOptions(operation, maker.getTableName(), maker.getDbOptions());
+    private static void applyWherePoints(AQuery maker, Condition condition, DbOptions effective) {
+        final DbOperation operation = operation(maker);
         final List<WherePoint> points = effective.getPointBindings().merge(WherePoint.class);
         if (points.isEmpty()) {
             return;
@@ -157,6 +164,10 @@ public class WrapperBuildUtil {
      * 再生成最终 INSERT 语句。
      */
     public static void buildInsertSql(TableInsert maker) {
+        buildInsertSql(maker, DBHolder.effectiveOptions(maker, DbOperation.INSERT));
+    }
+
+    private static void buildInsertSql(TableInsert maker, DbOptions effective) {
         StringBuilder sbColumns = new StringBuilder();
         StringBuilder sbValues = new StringBuilder();
         final Map<String, Object> insertValues = new HashMap<>();
@@ -166,7 +177,7 @@ public class WrapperBuildUtil {
         }
         // 应用桩点：逻辑删除/租户 等自动注入插入字段
         final String tableName = maker.getTableName();
-        applyInsertFieldPoints(maker, tableName, insertValues);
+        applyInsertFieldPoints(tableName, insertValues, effective);
         for (Map.Entry<String, Object> entry : insertValues.entrySet()) {
             String paraName = entry.getKey();
             Object value = entry.getValue();
@@ -191,8 +202,7 @@ public class WrapperBuildUtil {
      * 应用 InsertFieldPoint 桩点：合并拦截器供给的默认 Option 与调用点 Option，
      * 将各桩点贡献的字段值并入插入字段（调用点已设置的同名字段优先）。
      */
-    private static void applyInsertFieldPoints(TableInsert maker, String tableName, Map<String, Object> insertValues) {
-        final DbOptions effective = DbPlugin.effectiveOptions(DbOperation.INSERT, tableName, maker.getDbOptions());
+    private static void applyInsertFieldPoints(String tableName, Map<String, Object> insertValues, DbOptions effective) {
         final List<InsertFieldPoint> points = effective.getPointBindings().merge(InsertFieldPoint.class);
         if (points.isEmpty()) {
             return;

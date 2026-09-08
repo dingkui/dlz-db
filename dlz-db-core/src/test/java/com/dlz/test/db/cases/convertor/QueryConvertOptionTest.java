@@ -13,10 +13,12 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class QueryConvertOptionTest extends BaseDBTest {
     @Test void interleavedQueriesKeepTheirOwnOptionsAcrossRepeatedExecutions() {
+        Object previous = SqlRunThreadHolder.HOLDER_ConvertorToFieldName.get();
         com.dlz.db.wrapper.JdbcSelect a = DB.jdbc.selectWrapper("SELECT 1 AS some_name").convertNative();
         com.dlz.db.wrapper.SqlQuery b = DB.sql.selectWrapper("SELECT 2 AS some_name");
-        assertNull(SqlRunThreadHolder.HOLDER_ConvertorToFieldName.get());
+        assertSame(previous, SqlRunThreadHolder.HOLDER_ConvertorToFieldName.get());
         assertTrue(b.queryOne().containsKey("someName"));
+        assertNull(SqlRunThreadHolder.HOLDER_ConvertorToFieldName.get());
         assertTrue(a.queryOne().containsKey("some_name"));
         assertTrue(a.queryOne().containsKey("some_name"));
         assertTrue(b.queryOne().containsKey("someName"));
