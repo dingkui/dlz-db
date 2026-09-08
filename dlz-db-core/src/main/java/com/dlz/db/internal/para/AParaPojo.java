@@ -31,6 +31,7 @@ public abstract class AParaPojo<T,P extends ParaMap> implements ISqlPara, DbOpti
         this.pm = pm;
         if (pm instanceof AParaTable) {
             ((AParaTable<?>) pm).options(dbOptions);
+            ((AParaTable<?>) pm).setEntityType(beanClass);
         }
     }
 

@@ -26,7 +26,7 @@ public final class CrudContext {
         this.operation = operation;
         this.tableName = tableName;
         this.entityType = entityType;
-        this.options = options == null ? DbOptions.EMPTY : options;
+        this.options = options == null ? DbOptions.resolve(operation) : options;
         this.whereColumns = whereColumns == null ? Collections.emptySet()
                 : Collections.unmodifiableSet(new HashSet<>(whereColumns));
     }

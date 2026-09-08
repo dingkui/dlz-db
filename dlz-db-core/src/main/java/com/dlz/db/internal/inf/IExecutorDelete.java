@@ -17,6 +17,7 @@ import com.dlz.db.option.point.context.CrudContext;
 import com.dlz.db.option.point.context.DeleteMode;
 import com.dlz.db.option.point.context.ValueContext;
 import com.dlz.db.internal.para.AParaPojo;
+import com.dlz.db.internal.para.AParaTable;
 import com.dlz.db.wrapper.TableDelete;
 import com.dlz.db.wrapper.TableUpdate;
 
@@ -52,7 +53,7 @@ public interface IExecutorDelete<ME extends IExecutorDelete>
             final DbOptions effective = DbPlugin.effectiveOptions(DbOperation.DELETE, getTableName(), userOptions(this));
             DeleteModePoint modePoint = effective.getPointBindings().single(DeleteModePoint.class);
             DeleteMode mode = modePoint == null ? null : modePoint.chooseDeleteMode(
-                    new CrudContext(DbOperation.DELETE, getTableName(), null, effective));
+                    new CrudContext(DbOperation.DELETE, getTableName(), entityType(this), effective));
             LogicDeleteValuePoint valuePoint = effective.getPointBindings().single(LogicDeleteValuePoint.class);
             if (mode != DeleteMode.PHYSICAL && !SqlRunThreadHolder.isIgnoreLogicDelete() && valuePoint != null) {
                 String column = valuePoint.getDbColumnName();
@@ -80,11 +81,10 @@ public interface IExecutorDelete<ME extends IExecutorDelete>
                 : DbOptions.EMPTY;
     }
 
-    /** 调用点是否显式选择了物理删除。 */
-    static boolean isPhysicalMode(String tableName, DbOptions effective) {
-        DeleteModePoint modePoint = effective.getPointBindings().single(DeleteModePoint.class);
-        return modePoint != null && modePoint.chooseDeleteMode(
-                new CrudContext(DbOperation.DELETE, tableName, null, effective)) == DeleteMode.PHYSICAL;
+    /** 删除改写保留实体类型，避免插件在 UPDATE 构造器上失去上下文。 */
+    static Class<?> entityType(IExecutorDelete<?> executor) {
+        return executor instanceof AParaPojo ? ((AParaPojo<?, ?>) executor).getBeanClass()
+                : executor instanceof AParaTable ? ((AParaTable<?>) executor).getEntityType() : null;
     }
 
     /** 逻辑删除改写：DELETE → UPDATE 逻辑删除标记=1。 */
@@ -98,6 +98,7 @@ public interface IExecutorDelete<ME extends IExecutorDelete>
                 .set(logicOption.getDbColumnName(), markerValue)
                 .where(executor.where())
                 .setAllowFullQuery(executor.isAllowFullQuery());
+        update.setEntityType(entityType(executor));
         if (executor instanceof TableDelete) {
             update.getPara().putAll(((TableDelete) executor).getPara());
         } else if (executor instanceof AParaPojo) {

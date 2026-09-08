@@ -80,7 +80,7 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
                 .single(UpdateNullFieldPoint.class);
         boolean includeNull = point != null && point.chooseUpdateNullFields(
                 new CrudContext(DbOperation.UPDATE,
-                        getTableName(), null, options)) == NullFieldMode.INCLUDE;
+                        getTableName(), getEntityType(), options)) == NullFieldMode.INCLUDE;
         Map<String, Object> values = new HashMap<>();
         List<String> primaryKeys = mappedValues.isEmpty() || ignore != null
                 ? null : getTableInfo().getPrimaryKeys();

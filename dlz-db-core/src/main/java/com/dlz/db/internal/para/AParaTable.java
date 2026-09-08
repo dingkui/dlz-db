@@ -15,6 +15,11 @@ public abstract class AParaTable<T extends AParaTable> extends ParaMap<T>
         implements ISqlPara, DbOptionAware {
     private static final long serialVersionUID = 8374167270612933157L;
     private final String tableName;
+    private Class<?> entityType;
+
+    /** Pojo 构造器绑定的实体类型；按表名操作时为空。 */
+    public Class<?> getEntityType() { return entityType; }
+    public void setEntityType(Class<?> entityType) { this.entityType = entityType; }
 
 
 

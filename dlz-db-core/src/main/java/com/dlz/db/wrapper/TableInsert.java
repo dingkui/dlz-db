@@ -67,7 +67,7 @@ public class TableInsert extends AParaTable implements IExecutorInsert {
                 .single(InsertNullFieldPoint.class);
         boolean includeNull = point != null && point.chooseInsertNullFields(
                 new CrudContext(DbOperation.INSERT,
-                        getTableName(), null, options)) == NullFieldMode.INCLUDE;
+                        getTableName(), getEntityType(), options)) == NullFieldMode.INCLUDE;
         Map<String, Object> values = new HashMap<>();
         insertValues.forEach((name, value) -> {
             if (!(ignore != null ? ignore.apply(name, value) : value == null && !includeNull)) {

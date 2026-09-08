@@ -90,7 +90,7 @@ public class WrapperBuildUtil {
 
             SelectLockMode lockMode = lockPoint == null ? SelectLockMode.NONE
                     : lockPoint.chooseSelectLock(new CrudContext(DbOperation.SELECT,
-                            maker.getTableName(), null, effective));
+                            maker.getTableName(), maker.getEntityType(), effective));
             maker.addPara(MAKER_OTHER_WHERE, selectLockSql(lockMode));
         }
 
@@ -146,7 +146,7 @@ public class WrapperBuildUtil {
         if (points.isEmpty()) {
             return;
         }
-        final CrudContext context = new CrudContext(operation, maker.getTableName(), null, effective,
+        final CrudContext context = new CrudContext(operation, maker.getTableName(), maker.getEntityType(), effective,
                 condition.getColumns());
         for (WherePoint point : points) {
             SqlFragment fragment = point.contributeWhere(context);
@@ -210,7 +210,7 @@ public class WrapperBuildUtil {
         }
         // 应用桩点：逻辑删除/租户 等自动注入插入字段
         final String tableName = maker.getTableName();
-        applyInsertFieldPoints(tableName, insertValues, effective);
+        applyInsertFieldPoints(tableName, maker.getEntityType(), insertValues, effective);
         for (Map.Entry<String, Object> entry : insertValues.entrySet()) {
             String paraName = entry.getKey();
             Object value = entry.getValue();
@@ -235,10 +235,6 @@ public class WrapperBuildUtil {
      * 应用 InsertFieldPoint 桩点：合并拦截器供给的默认 Option 与调用点 Option，
      * 将各桩点贡献的字段值并入插入字段（调用点已设置的同名字段优先）。
      */
-    private static void applyInsertFieldPoints(String tableName, Map<String, Object> insertValues, DbOptions effective) {
-        applyInsertFieldPoints(tableName, null, insertValues, effective);
-    }
-
     static void applyInsertFieldPoints(String tableName, Class<?> entityType, Map<String, Object> insertValues, DbOptions effective) {
         final List<InsertFieldPoint> points = effective.getPointBindings().merge(InsertFieldPoint.class);
         if (points.isEmpty()) {
