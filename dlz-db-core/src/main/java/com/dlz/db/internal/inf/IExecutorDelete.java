@@ -13,7 +13,7 @@ import com.dlz.db.option.point.LogicDeleteValuePoint;
 import com.dlz.db.option.point.context.CrudContext;
 import com.dlz.db.option.point.context.DeleteMode;
 import com.dlz.db.option.point.context.ValueContext;
-import com.dlz.db.wrapper.PojoUpdate;
+import com.dlz.db.internal.para.AParaPojo;
 import com.dlz.db.wrapper.TableDelete;
 import com.dlz.db.wrapper.TableUpdate;
 
@@ -54,7 +54,7 @@ public interface IExecutorDelete<ME extends IExecutorDelete>
                 return rewriteAsLogicDelete(this, effective, logicOption);
             }
             // 无逻辑删除桩点生效，走物理 DELETE
-            return DBHolder.doDb(s -> s.execute(this));
+            return DBHolder.doDb(this, effective, s -> s.execute(this));
         } finally {
             SqlRunThreadHolder.removeLogicDeleteSetting();
         }
@@ -83,14 +83,15 @@ public interface IExecutorDelete<ME extends IExecutorDelete>
         final TableUpdate update = new TableUpdate(tableName)
                 .options(effective)
                 .set(logicOption.getDbColumnName(), markerValue)
-                .where(executor.where());
+                .where(executor.where())
+                .setAllowFullQuery(executor.isAllowFullQuery());
         if (executor instanceof TableDelete) {
             update.getPara().putAll(((TableDelete) executor).getPara());
-        } else if (executor instanceof PojoUpdate) {
-            final ParaMap pm = ((PojoUpdate) executor).getPm();
+        } else if (executor instanceof AParaPojo) {
+            final ParaMap pm = ((AParaPojo<?, ?>) executor).getPm();
             update.getPara().putAll(pm.getPara());
         }
-        return DBHolder.doDb(s -> s.execute(update));
+        return DBHolder.doDb(update, effective, s -> s.execute(update));
     }
 
     /**

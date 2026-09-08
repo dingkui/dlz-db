@@ -85,40 +85,55 @@ public class DBHolder {
         }
     }
 
-    private static final ThreadLocal<QueryExecution> QUERY_EXECUTION = new ThreadLocal<>();
+    private static final ThreadLocal<OptionExecution> OPTION_EXECUTION = new ThreadLocal<>();
 
     /** 一次查询统一解析 Option，分页统计与列表共用；嵌套查询结束后恢复外层。 */
     public static <R> R doDb(IExecutorQuery<?> query, Function<ICommService, R> action) {
         return doDb(service -> {
-            QueryExecution previous = QUERY_EXECUTION.get();
+            OptionExecution previous = OPTION_EXECUTION.get();
             try {
                 Object para = query instanceof AParaPojo ? ((AParaPojo<?, ?>) query).getPm() : query;
                 AParaTable<?> maker = para instanceof AParaTable ? (AParaTable<?>) para : null;
                 DbOptions options = maker == null ? query.getDbOptions()
                         : DbPlugin.effectiveOptions(DbOperation.SELECT, maker.getTableName(), query.getDbOptions());
-                QUERY_EXECUTION.set(new QueryExecution(maker, options));
+                OPTION_EXECUTION.set(new OptionExecution(maker, options));
                 ConvertOption convert = options.get(ConvertOption.class);
                 if (convert == null) SqlRunThreadHolder.removeConvertorToFieldName();
                 else SqlRunThreadHolder.setConvertorToFieldName(convert.getConvertor());
                 return action.apply(service);
             } finally {
-                if (previous == null) QUERY_EXECUTION.remove(); else QUERY_EXECUTION.set(previous);
+                if (previous == null) OPTION_EXECUTION.remove(); else OPTION_EXECUTION.set(previous);
             }
         });
     }
 
+    /** 内部 SQL 改写沿用原操作选项，避免 DELETE 权限被当成 UPDATE 选项丢弃。 */
+    public static <R> R doDb(com.dlz.db.internal.inf.ISqlPara executor, DbOptions options,
+                             Function<ICommService, R> action) {
+        return doDb(service -> {
+            OptionExecution previous = OPTION_EXECUTION.get();
+            Object para = executor instanceof AParaPojo ? ((AParaPojo<?, ?>) executor).getPm() : executor;
+            AParaTable<?> maker = para instanceof AParaTable ? (AParaTable<?>) para : null;
+            OPTION_EXECUTION.set(new OptionExecution(maker, options));
+            try {
+                return action.apply(service);
+            } finally {
+                if (previous == null) OPTION_EXECUTION.remove(); else OPTION_EXECUTION.set(previous);
+            }
+        });
+    }
     /** SQL 构建复用当前查询的有效选项；独立构建和其他操作现场解析。 */
     public static DbOptions effectiveOptions(AParaTable<?> maker, DbOperation operation) {
-        QueryExecution execution = QUERY_EXECUTION.get();
-        return operation == DbOperation.SELECT && execution != null && execution.maker == maker
+        OptionExecution execution = OPTION_EXECUTION.get();
+        return execution != null && execution.maker == maker
                 ? execution.options
                 : DbPlugin.effectiveOptions(operation, maker.getTableName(), maker.getDbOptions());
     }
 
-    private static final class QueryExecution {
+    private static final class OptionExecution {
         final AParaTable<?> maker;
         final DbOptions options;
-        QueryExecution(AParaTable<?> maker, DbOptions options) {
+        OptionExecution(AParaTable<?> maker, DbOptions options) {
             this.maker = maker;
             this.options = options;
         }

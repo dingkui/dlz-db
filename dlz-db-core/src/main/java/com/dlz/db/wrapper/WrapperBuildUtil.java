@@ -133,7 +133,7 @@ public class WrapperBuildUtil {
      * 将各桩点返回的 SQL 片段并入 WHERE 条件树。
      */
     private static void applyWherePoints(AQuery maker, Condition condition, DbOptions effective) {
-        final DbOperation operation = operation(maker);
+        final DbOperation operation = effective.getOperation();
         final List<WherePoint> points = effective.getPointBindings().merge(WherePoint.class);
         if (points.isEmpty()) {
             return;
