@@ -37,10 +37,17 @@ public class DlzDbProperties {
      * 从数据库中取得sql配置是否开启,默认关闭
      **/
     private boolean useDbSql = false;
-    /**
-     * 数据库结构缓存时间，-1为不失效，单位为秒
-     **/
-    private int tableCacheTime = -1;
+    /** 元数据永久缓存；保留旧配置读取入口，使用 DB.ds.clearMetadata 主动失效。 */
+    @Deprecated
+    public int getTableCacheTime() { return -1; }
+
+    /** 旧 TTL 配置从未接入缓存，仅兼容永久值，避免静默接受无效配置。 */
+    @Deprecated
+    public void setTableCacheTime(int seconds) {
+        if (seconds != -1) {
+            throw new IllegalArgumentException("元数据使用永久缓存，tableCacheTime 仅兼容 -1；请用 DB.ds.clearMetadata 主动失效");
+        }
+    }
     /** 号段最小预留数量；首次使用每张表时生效，批次更大时按批次数量预留。 */
     private int sequenceStep = 1000;
 
