@@ -57,39 +57,19 @@ public class PojoCache {
      */
     public static String getDbName(Field field) {
         return dbNameCache.getAndSet(field, () -> {
-            String columnName;
-            String fieldName = field.getName();
-            // 检查我们自己的 @TableId 注解
-            final TableId annotation = field.getAnnotation(TableId.class);
-            if (annotation != null) {
-                columnName = annotation.value();
-            } else {
-                columnName = AnnoProxies.MybatisPlusIdType.value(field);
-            }
-
+            Boolean ownExist = TableFieldMeta.exist(field);
+            boolean exists = ownExist != null ? ownExist
+                    : ValUtil.toBoolean(AnnoProxies.MybatisPlusTableField.exist(field), true);
+            if (!exists) return "";
+            TableId id = field.getAnnotation(TableId.class);
+            String columnName = id == null ? AnnoProxies.MybatisPlusIdType.value(field) : id.value();
             if (StringUtils.isEmpty(columnName)) {
-                // 本项目 @TableField（直接标注或自定义元注解扩展）
-                final String ourValue = TableFieldMeta.value(field);
-                final Boolean ourExist = TableFieldMeta.exist(field);
-                if (ourExist != null) {
-                    if (ourExist && StringUtils.isNotEmpty(ourValue)) {
-                        columnName = ourValue;
-                    } else if (!ourExist) {
-                        // exist=false 表示该字段不对应数据库列，返回空串让上层过滤
-                        columnName = "";
-                    }
-                } else if (StringUtils.isNotEmpty(ourValue)) {
-                    columnName = ourValue;
-                } else if (ValUtil.toBoolean(AnnoProxies.MybatisPlusTableField.exist(field), true)) {
-                    columnName = AnnoProxies.MybatisPlusTableField.value(field);
-                }
+                columnName = TableFieldMeta.value(field);
+                if (columnName == null) columnName = AnnoProxies.MybatisPlusTableField.value(field);
             }
-            if (StringUtils.isEmpty(columnName)) {
-                columnName = fieldName;
-            }
-            columnName = getDbName(columnName);
-            if (log.isDebugEnabled()) {
-                log.debug("字段：{} 对应数据库字段：{}", field.getDeclaringClass().getName() + "." + fieldName, columnName);
+            if (StringUtils.isEmpty(columnName)) columnName = field.getName();
+            columnName = getDbName(columnName);            if (log.isDebugEnabled()) {
+                log.debug("字段：{} 对应数据库字段：{}", field.getDeclaringClass().getName() + "." + field.getName(), columnName);
             }
             return columnName;
         });
@@ -294,7 +274,11 @@ public class PojoCache {
                 }
             }
             return FieldReflections.getFields(beanClass).stream()
-                    .filter(field -> tableColumnsInfo.containsKey(getDbName(field.getName())))
+                    .filter(field -> {
+                        String column = getDbName(field);
+                        return !column.isEmpty() && (tableColumnsInfo.containsKey(column)
+                                || tableColumnsInfo.containsKey(column.toLowerCase(java.util.Locale.ROOT)));
+                    })
                     .collect(Collectors.toList());
         });
     }
