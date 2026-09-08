@@ -4,10 +4,6 @@ import com.dlz.db.model.ResultMap;
 import com.dlz.db.option.DbOperation;
 import com.dlz.db.option.DbOption;
 import com.dlz.db.option.DbOptions;
-import com.dlz.db.option.point.InsertNullFieldPoint;
-import com.dlz.db.option.point.UpdateNullFieldPoint;
-import com.dlz.db.option.point.context.CrudContext;
-import com.dlz.db.option.point.context.NullFieldMode;
 import com.dlz.db.wrapper.TableDelete;
 import com.dlz.db.wrapper.TableInsert;
 import com.dlz.db.wrapper.TableQuery;
@@ -40,9 +36,6 @@ public class DbTable {
         RequireUtil.requireValues(values);
         DbOptions resolved = DbOptions.resolve(DbOperation.INSERT, options);
         TableInsert wrapper = insertWrapper(table);
-        if (includeInsertNullFields(resolved, table)) {
-            wrapper.ignore((name, value) -> false);
-        }
         wrapper.options(resolved);
         return wrapper.value(values).execute();
     }
@@ -51,9 +44,6 @@ public class DbTable {
         RequireUtil.requireValues(values);
         DbOptions resolved = DbOptions.resolve(DbOperation.INSERT, options);
         TableInsert wrapper = insertWrapper(table);
-        if (includeInsertNullFields(resolved, table)) {
-            wrapper.ignore((name, value) -> false);
-        }
         wrapper.options(resolved);
         return wrapper.value(values).insertWithAutoKey();
     }
@@ -94,10 +84,6 @@ public class DbTable {
         String idColumn = RequireUtil.requireIdColumn(table);
         Object id = RequireUtil.requireId(values.get(idColumn));
         TableUpdate wrapper = updateWrapper(table);
-        if (includeUpdateNullFields(resolved, table)) {
-            wrapper.ignore((name, value) -> name.equals(wrapper.getTableInfo()
-                    .requireSinglePrimaryKey().getDbName()));
-        }
         return wrapper.options(resolved).set(values).eq(idColumn, id).execute();
     }
 
@@ -126,15 +112,4 @@ public class DbTable {
         return deleteWrapper(table).in(idColumn, ids).execute();
     }
 
-    private boolean includeInsertNullFields(DbOptions options, String tableName) {
-        InsertNullFieldPoint point = options.getPointBindings().single(InsertNullFieldPoint.class);
-        return point != null && point.chooseInsertNullFields(new CrudContext(
-                DbOperation.INSERT, tableName, null, options)) == NullFieldMode.INCLUDE;
-    }
-
-    private boolean includeUpdateNullFields(DbOptions options, String tableName) {
-        UpdateNullFieldPoint point = options.getPointBindings().single(UpdateNullFieldPoint.class);
-        return point != null && point.chooseUpdateNullFields(new CrudContext(
-                DbOperation.UPDATE, tableName, null, options)) == NullFieldMode.INCLUDE;
-    }
 }

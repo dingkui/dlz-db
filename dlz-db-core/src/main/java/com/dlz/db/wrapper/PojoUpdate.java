@@ -1,5 +1,7 @@
 package com.dlz.db.wrapper;
 
+import java.util.HashMap;
+import java.util.Map;
 import com.dlz.db.internal.items.JdbcItem;
 
 import com.dlz.db.exception.DbParameterException;
@@ -31,10 +33,6 @@ public class PojoUpdate<T> extends APojoQuery<PojoUpdate<T>, T, TableUpdate> imp
         ICondAddByLambda<PojoUpdate<T>, T>,
         IExecutorUDI {
 
-    private DlzFn2<String, Object,Boolean> ignore = (name, value) -> {
-        IdInfo idInfo = PojoCache.getIdInfo(getBeanClass());
-        return value == null || idInfo != null && name.equals(idInfo.getDbName());
-    };
     public PojoUpdate(Class<T> beanClass) {
         super(beanClass);
 
@@ -43,30 +41,32 @@ public class PojoUpdate<T> extends APojoQuery<PojoUpdate<T>, T, TableUpdate> imp
 
     /** 保留显式 SET/WHERE，Bean 产生的字段和条件只用于当前 SQL。 */
     @Override public JdbcItem jdbcSql() {
-        java.util.Map<String, Object> explicit = new java.util.HashMap<>(getPm().updateSets);
+        Map<String, Object> explicit = new HashMap<>(getPm().updateSets);
+        Map<String, Object> mapped = new HashMap<>(getPm().mappedValues);
         com.dlz.db.internal.condition.Condition where = getPm().where();
         try {
             getPm().updateSets.clear();
+            getPm().mappedValues.clear();
             getPm().where(where);
             generatWithBean();
             getPm().updateSets.putAll(explicit);
+            getPm().mappedValues.putAll(mapped);
             return getPm().jdbcSql();
         } finally {
             getPm().updateSets.clear();
+            getPm().mappedValues.clear();
             getPm().updateSets.putAll(explicit);
+            getPm().mappedValues.putAll(mapped);
             getPm().where(where);
         }
     }
     @Override
     protected void wrapValues(List<Field> fields, T bean) {
+        Map<String, Object> values = new HashMap<>();
         for (Field field : fields) {
-            final Object fieldValue = FieldReflections.getValue(bean, field);
-            final String columnName = PojoCache.getDbName(field);
-            if (this.ignore.apply(columnName, fieldValue)) {
-                continue;
-            }
-            getPm().set(columnName, fieldValue);
+            values.put(PojoCache.getDbName(field), FieldReflections.getValue(bean, field));
         }
+        getPm().set(values);
     }
 
 
@@ -108,7 +108,7 @@ public class PojoUpdate<T> extends APojoQuery<PojoUpdate<T>, T, TableUpdate> imp
     }
 
     public PojoUpdate<T> ignore(DlzFn2<String, Object,Boolean> ignore) {
-        this.ignore = ignore;
+        getPm().ignore(ignore);
         return this;
     }
 

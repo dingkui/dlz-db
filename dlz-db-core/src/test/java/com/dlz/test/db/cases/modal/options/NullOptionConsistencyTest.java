@@ -1,0 +1,85 @@
+package com.dlz.test.db.cases.modal.options;
+
+import com.dlz.db.DB;
+import com.dlz.db.core.anno.*;
+import com.dlz.db.interceptor.*;
+import com.dlz.db.option.*;
+import com.dlz.db.wrapper.*;
+import com.dlz.kit.json.JSONMap;
+import com.dlz.test.db.config.BaseDBTest;
+import org.junit.jupiter.api.*;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** 全局、调用点、Wrapper 的空值选项必须在同一阶段生效。 */
+class NullOptionConsistencyTest extends BaseDBTest {
+    static final String TABLE="null_option_consistency";
+    private List<SqlBuildInterceptor> plugins;
+    @TableName(TABLE) public static class Row {
+        @TableId(type=IdType.INPUT) public Long id;
+        public String label;
+        public String note="note";
+        public Row(long id) {this.id=id;}
+    }
+    @BeforeEach void prepare() {
+        plugins=new ArrayList<>(DbPlugin.getInterceptors()); DbPlugin.clearInterceptors();
+        DB.jdbc.execute("CREATE TABLE IF NOT EXISTS "+TABLE+"(id INTEGER PRIMARY KEY,label TEXT DEFAULT 'default',note TEXT)");
+        DB.jdbc.execute("DELETE FROM "+TABLE);
+    }
+    @AfterEach void restore() { DbPlugin.clearInterceptors(); plugins.forEach(DbPlugin::registerInterceptor); }
+    JSONMap row(long id) {return new JSONMap().set("id",id).set("label",null).set("note","note");}
+    String label(long id) { Object value=DB.jdbc.one("SELECT label FROM "+TABLE+" WHERE id=?",id).get("label"); return value == null ? null : value.toString(); }
+    void global(DbOption option) { DbPlugin.registerInterceptor((op,table)->Collections.singletonList(option)); }
+    @Test void globalInsertNullWorksForTableAndPojo() {
+        global(InsertOption.INCLUDE_NULL);
+        DB.table.insert(TABLE,row(1)); DB.pojo.insert(new Row(2));
+        assertNull(label(1)); assertNull(label(2));
+    }
+    @Test void globalUpdateNullWorksForTableAndPojo() {
+        DB.jdbc.execute("INSERT INTO "+TABLE+" VALUES(1,'old','note'),(2,'old','note')");
+        global(UpdateOption.INCLUDE_NULL);
+        DB.table.updateById(TABLE,row(1)); DB.pojo.updateById(new Row(2));
+        assertNull(label(1)); assertNull(label(2));
+    }
+    @Test void insertCanChangeOptionAfterValueAndPreview() {
+        TableInsert insert=DB.table.insertWrapper(TABLE);
+        insert.value(row(1)); insert.jdbcSql();
+        insert.options(DbOptions.resolve(DbOperation.INSERT,InsertOption.INCLUDE_NULL));
+        insert.execute(); assertNull(label(1));
+    }
+    @Test void updateCanChangeOptionAfterValuesAndPreview() {
+        DB.jdbc.execute("INSERT INTO "+TABLE+" VALUES(1,'old','note')");
+        TableUpdate update=DB.table.updateWrapper(TABLE).set(row(1)).eq("id",1);
+        update.jdbcSql(); update.options(DbOptions.resolve(DbOperation.UPDATE,UpdateOption.INCLUDE_NULL));
+        update.execute(); assertNull(label(1));
+    }
+    @Test void userIgnoreNullOverridesGlobalInclude() {
+        global(InsertOption.INCLUDE_NULL);
+        DB.table.insert(TABLE,row(1),InsertOption.IGNORE_NULL);
+        assertEquals("default",label(1));
+    }
+    @Test void explicitSetAndIgnoreKeepTheirPriority() {
+        DB.jdbc.execute("INSERT INTO "+TABLE+" VALUES(1,'old','note')");
+        DB.table.updateWrapper(TABLE).set(row(1)).ignore((name,value)->true).set("label",null).eq("id",1).execute();
+        assertNull(label(1));
+        TableInsert insert=DB.table.insertWrapper(TABLE).value(row(2)).ignore((name,value)->value==null);
+        insert.options(DbOptions.resolve(DbOperation.INSERT,InsertOption.INCLUDE_NULL));
+        insert.execute(); assertEquals("default",label(2));
+    }
+    @Test void mapUpdateDoesNotRequireAPrimaryKey() {
+        DB.jdbc.execute("CREATE TABLE IF NOT EXISTS null_option_no_pk(label TEXT,note TEXT)");
+        DB.jdbc.execute("DELETE FROM null_option_no_pk");
+        DB.jdbc.execute("INSERT INTO null_option_no_pk VALUES('old','note')");
+        DB.table.updateWrapper("null_option_no_pk").set(new JSONMap().set("label","new")).eq("note","note").execute();
+        assertEquals("new",DB.jdbc.selectWrapper("SELECT label FROM null_option_no_pk").queryStr());
+    }
+    @Test void oneBuildConsultsDefaultsOnce() {
+        AtomicInteger calls=new AtomicInteger();
+        DbPlugin.registerInterceptor((op,table)-> {
+            calls.incrementAndGet(); return Collections.singletonList(InsertOption.INCLUDE_NULL);
+        });
+        DB.pojo.insert(new Row(1));
+        assertEquals(1,calls.get()); assertNull(label(1));
+    }
+}

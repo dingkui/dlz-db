@@ -95,7 +95,7 @@ public class WrapperBuildUtil {
         }
 
         if (maker instanceof TableUpdate) {
-            buildUpdateSql((TableUpdate) maker);
+            buildUpdateSql((TableUpdate) maker, effective);
         }
         if (maker instanceof TableInsert) {
             buildInsertSql((TableInsert) maker, effective);
@@ -158,7 +158,7 @@ public class WrapperBuildUtil {
 
     /** 固定列批量更新仍按主键匹配，额外条件与本次插件过滤共同限制目标行。 */
     static JdbcItem buildBatchWhere(TableUpdate maker) {
-        if (!maker.updateSets.isEmpty()) {
+        if (!maker.updateSets.isEmpty() || !maker.mappedValues.isEmpty()) {
             throw new DbParameterException("批量更新使用每条数据的完整字段，不支持同时设置 SET 值");
         }
         DbOptions effective = DBHolder.effectiveOptions(maker, DbOperation.UPDATE);
@@ -204,8 +204,7 @@ public class WrapperBuildUtil {
     private static void buildInsertSql(TableInsert maker, DbOptions effective) {
         StringBuilder sbColumns = new StringBuilder();
         StringBuilder sbValues = new StringBuilder();
-        final Map<String, Object> insertValues = new HashMap<>();
-        maker.insertValues.forEach(insertValues::put);
+        final Map<String, Object> insertValues = maker.valuesForBuild(effective);
         if (insertValues.isEmpty()) {
             throw new SystemException("插入字段信息未设置");
         }
@@ -260,11 +259,16 @@ public class WrapperBuildUtil {
      *
      */
     public static void buildUpdateSql(TableUpdate maker) {
+        buildUpdateSql(maker, DBHolder.effectiveOptions(maker, DbOperation.UPDATE));
+    }
+
+    private static void buildUpdateSql(TableUpdate maker, DbOptions options) {
+        Map<String, Object> values = maker.valuesForBuild(options);
         StringBuilder sbSets = new StringBuilder();
-        if (maker.updateSets.isEmpty()) {
+        if (values.isEmpty()) {
             throw new SystemException("更新字段信息未设置");
         }
-        for (Map.Entry<String, Object> entry : maker.updateSets.entrySet()) {
+        for (Map.Entry<String, Object> entry : values.entrySet()) {
             String paraName = entry.getKey();
             Object value = entry.getValue();
             String columnName = paraName.replaceAll("`", "");

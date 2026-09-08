@@ -1,5 +1,10 @@
 package com.dlz.db.wrapper;
 
+import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
+import com.dlz.db.option.DbOptions;
 import com.dlz.db.core.anno.IdType;
 import com.dlz.db.internal.inf.IExecutorUDI;
 import com.dlz.db.model.BatchResult;
@@ -19,17 +24,14 @@ import java.util.stream.Collectors;
  * @author dk
  */
 public class PojoInsert<T> extends AParaPojo<T, TableInsert> implements IExecutorUDI {
-    // 插入时字段是否忽略
-    private DlzFn2<String, Object,Boolean> ignore = (name, value) -> value==null;
     public PojoInsert(Class<T> valueBean) {
         super(valueBean);
-        // 空值是否写入由 Pojo 的 ignore 统一决定，内层不再重复过滤。
-        setPm(new TableInsert(getTableName()).ignore((name, value) -> false));
+        setPm(new TableInsert(getTableName()));
     }
 
     /** 自动字段只参与本次构建，预览或执行后仍可更换 Bean。 */
     @Override public com.dlz.db.internal.items.JdbcItem jdbcSql() {
-        java.util.Map<String, Object> explicit = new java.util.HashMap<>(getPm().insertValues);
+        Map<String, Object> explicit = new HashMap<>(getPm().insertValues);
         try {
             getPm().insertValues.clear();
             generatWithBean();
@@ -45,9 +47,6 @@ public class PojoInsert<T> extends AParaPojo<T, TableInsert> implements IExecuto
         fields.forEach(field -> {
             Object value = FieldReflections.getValue(bean, field);
             final String columnName = PojoCache.getDbName(field);
-            if (ignore.apply(columnName, value)) {
-                return;
-            }
             getPm().value(columnName, value);
         });
     }
@@ -57,7 +56,7 @@ public class PojoInsert<T> extends AParaPojo<T, TableInsert> implements IExecuto
         return this;
     }
     public PojoInsert<T> ignore(DlzFn2<String, Object,Boolean> ignore) {
-        this.ignore = ignore;
+        getPm().ignore(ignore);
         return this;
     }
 
@@ -81,7 +80,7 @@ public class PojoInsert<T> extends AParaPojo<T, TableInsert> implements IExecuto
                 .stream()
                 .filter(field -> !databaseAutoId || idField != field)
                 .collect(Collectors.toList());
-        final com.dlz.db.option.DbOptions options = WrapperBuildUtil.batchInsertOptions(getPm());
+        final DbOptions options = WrapperBuildUtil.batchInsertOptions(getPm());
         final List<String> columns = fields.stream().map(PojoCache::getDbName).collect(Collectors.toList());
 
         for (int start = 0; start < valueBeans.size(); start += batchSize) {
@@ -91,9 +90,9 @@ public class PojoInsert<T> extends AParaPojo<T, TableInsert> implements IExecuto
                 if (generateId) {
                     WrapperBuildUtil.fillAutoIds(dbName, idInfo, items);
                 }
-                List<java.util.Map<String, Object>> rows = new java.util.ArrayList<>(items.size());
+                List<Map<String, Object>> rows = new ArrayList<>(items.size());
                 for (T value : items) {
-                    java.util.Map<String, Object> row = new java.util.LinkedHashMap<>();
+                    Map<String, Object> row = new LinkedHashMap<>();
                     for (Field field : fields) {
                         Object item = FieldReflections.getValue(value, field);
                         if (item != null) row.put(PojoCache.getDbName(field), item);

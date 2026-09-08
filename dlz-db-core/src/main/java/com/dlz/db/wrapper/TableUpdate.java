@@ -1,5 +1,10 @@
 package com.dlz.db.wrapper;
 
+import com.dlz.db.option.point.context.NullFieldMode;
+import com.dlz.db.option.point.context.CrudContext;
+import com.dlz.db.option.point.UpdateNullFieldPoint;
+import com.dlz.db.option.DbOperation;
+import com.dlz.db.option.DbOptions;
 import com.dlz.db.internal.items.JdbcItem;
 
 import com.dlz.db.exception.DbParameterException;
@@ -34,8 +39,8 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
     private static final long serialVersionUID = 8374167270612933157L;
     final Map<String, Object> updateSets = new HashMap<>();
 
-    private DlzFn2<String, Object,Boolean> ignore = (name, value) -> value == null
-            || name.equals(getTableInfo().requireSinglePrimaryKey().getDbName());
+    final Map<String, Object> mappedValues = new HashMap<>();
+    private DlzFn2<String, Object,Boolean> ignore;
     public TableUpdate(String tableName) {
         super(tableName);
     }
@@ -63,16 +68,32 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
      * @param setValues
      */
     public TableUpdate set(Map<String, Object> setValues) {
-        for (String str : setValues.keySet()) {
-            Object fieldValue = setValues.get(str);
-            final String columnName = PojoCache.getDbName(str);
-            if (this.ignore.apply(columnName, fieldValue)) {
-                continue;
-            }
-            setByDbName(columnName, fieldValue);
-        }
+        setValues.forEach((name, value) -> {
+            String column = PojoCache.getDbName(name);
+            if (PojoCache.isColumnExists(getTableName(), column)) mappedValues.put(column, value);
+        });
         return this;
     }
+    /** Map/Bean 字段统一筛选；显式 set(column, value) 始终优先并允许写 NULL。 */
+    Map<String, Object> valuesForBuild(DbOptions options) {
+        UpdateNullFieldPoint point = options.getPointBindings()
+                .single(UpdateNullFieldPoint.class);
+        boolean includeNull = point != null && point.chooseUpdateNullFields(
+                new CrudContext(DbOperation.UPDATE,
+                        getTableName(), null, options)) == NullFieldMode.INCLUDE;
+        Map<String, Object> values = new HashMap<>();
+        List<String> primaryKeys = mappedValues.isEmpty() || ignore != null
+                ? null : getTableInfo().getPrimaryKeys();
+        mappedValues.forEach((name, value) -> {
+            boolean skip = ignore != null ? ignore.apply(name, value)
+                    : value == null && !includeNull
+                        || primaryKeys != null && primaryKeys.contains(name);
+            if (!skip) values.put(name, value);
+        });
+        values.putAll(updateSets);
+        return values;
+    }
+
     public TableUpdate ignore(DlzFn2<String, Object,Boolean> ignore) {
         this.ignore = ignore;
         return this;

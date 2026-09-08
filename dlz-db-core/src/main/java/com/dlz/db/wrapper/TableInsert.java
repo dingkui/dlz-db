@@ -1,5 +1,12 @@
 package com.dlz.db.wrapper;
 
+import java.util.List;
+import java.util.ArrayList;
+import com.dlz.db.option.point.context.NullFieldMode;
+import com.dlz.db.option.point.context.CrudContext;
+import com.dlz.db.option.point.InsertNullFieldPoint;
+import com.dlz.db.option.DbOperation;
+import com.dlz.db.option.DbOptions;
 import com.dlz.db.internal.inf.IExecutorInsert;
 import com.dlz.db.model.BatchResult;
 import com.dlz.db.internal.para.AParaTable;
@@ -12,7 +19,6 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -24,7 +30,7 @@ import java.util.Map;
 public class TableInsert extends AParaTable implements IExecutorInsert {
     private static final long serialVersionUID = 8374167270612933157L;
     public final Map<String, Object> insertValues = new HashMap<>();
-    private DlzFn2<String, Object, Boolean> ignore = (name, value) -> value == null;
+    private DlzFn2<String, Object, Boolean> ignore;
     public TableInsert(String tableName) {
         super(tableName);
     }
@@ -40,9 +46,6 @@ public class TableInsert extends AParaTable implements IExecutorInsert {
 
     public TableInsert value(String key, Object value) {
         String paraName = DbConvertUtil.toDbName(key);
-        if (ignore.apply(paraName, value)) {
-            return this;
-        }
         if (!PojoCache.isColumnExists(getTableName(), paraName)) {
             log.warn("column is not exists:" + getTableName() + "." + paraName);
             return this;
@@ -56,6 +59,22 @@ public class TableInsert extends AParaTable implements IExecutorInsert {
             value(str, values.get(str));
         }
         return this;
+    }
+
+    /** 原始空值保留到构建时，再按有效 Option 或显式 ignore 筛选。 */
+    Map<String, Object> valuesForBuild(DbOptions options) {
+        InsertNullFieldPoint point = options.getPointBindings()
+                .single(InsertNullFieldPoint.class);
+        boolean includeNull = point != null && point.chooseInsertNullFields(
+                new CrudContext(DbOperation.INSERT,
+                        getTableName(), null, options)) == NullFieldMode.INCLUDE;
+        Map<String, Object> values = new HashMap<>();
+        insertValues.forEach((name, value) -> {
+            if (!(ignore != null ? ignore.apply(name, value) : value == null && !includeNull)) {
+                values.put(name, value);
+            }
+        });
+        return values;
     }
 
     public TableInsert ignore(DlzFn2<String, Object, Boolean> ignore) {
@@ -73,14 +92,14 @@ public class TableInsert extends AParaTable implements IExecutorInsert {
         }
         final String tableName = getTableName();
         final HashMap<String, Integer> dbColumns = PojoCache.getTableColumnsInfo(tableName);
-        final com.dlz.db.option.DbOptions options = WrapperBuildUtil.batchInsertOptions(this);
-        final java.util.List<String> columns = new java.util.ArrayList<>(dbColumns.keySet());
+        final DbOptions options = WrapperBuildUtil.batchInsertOptions(this);
+        final List<String> columns = new ArrayList<>(dbColumns.keySet());
 
         for (int start = 0; start < valueBeans.size(); start += batchSize) {
             int end = Math.min(valueBeans.size(), start + batchSize);
             final List<JSONMap> items = valueBeans.subList(start, end);
             try {
-                List<Map<String, Object>> rows = new java.util.ArrayList<>(items.size());
+                List<Map<String, Object>> rows = new ArrayList<>(items.size());
                 for (JSONMap value : items) {
                     Map<String, Object> row = new LinkedHashMap<>();
                     value.forEach((name, item) -> {
