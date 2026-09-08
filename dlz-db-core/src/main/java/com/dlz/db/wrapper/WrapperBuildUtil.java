@@ -411,7 +411,7 @@ public class WrapperBuildUtil {
             return;
         }
         if (idType == IdType.SEQ) {
-            idInfo.setId(obj, DBHolder.sequence(dbName, 1l));
+            idInfo.setId(obj, DBHolder.sequence(dbName, idInfo.getDbName(), 1));
         }else{
             idInfo.setId(obj, idType.mkId());
         }
@@ -442,7 +442,7 @@ public class WrapperBuildUtil {
         
         if (idType == IdType.SEQ) {
             // sequence 返回本次号段末尾值，先换算为起点再依次分配。
-            long startSeq = DBHolder.sequence(dbName, count) - count + 1;
+            long startSeq = DBHolder.sequence(dbName, idInfo.getDbName(), count) - count + 1;
             for (int i = 0; i < count; i++) {
                 idInfo.setId(needIdList.get(i), startSeq + i);
             }

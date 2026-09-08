@@ -80,6 +80,9 @@ public class DBHolder {
     public static long sequence(String tableName, long initSeq) {
         return segmentIdGenerator.nextId(tableName, initSeq);
     }
+    public static long sequence(String tableName, String idColumn, long count) {
+        return segmentIdGenerator.nextId(tableName, idColumn, count);
+    }
     public static long sequence(String tableName) {
         return sequence(tableName, 1);
     }
