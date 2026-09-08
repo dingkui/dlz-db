@@ -1,5 +1,7 @@
 package com.dlz.db.wrapper;
 
+import com.dlz.db.internal.items.JdbcItem;
+
 import com.dlz.db.exception.DbParameterException;
 import com.dlz.db.internal.inf.ICondAddByLambda;
 import com.dlz.db.internal.inf.IExecutorUDI;
@@ -123,13 +125,18 @@ public class PojoUpdate<T> extends APojoQuery<PojoUpdate<T>, T, TableUpdate> imp
                 throw new DbParameterException("未设置主键值，无法更新");
             }
         });
-        String sql = WrapperBuildUtil.buildUpdateSql(dbName, fields, idInfo.getDbName());
+        if (valueBean != null || queryBean != null) {
+            throw new DbParameterException("批量更新不支持同时设置 Bean 值或 Bean 条件，请显式指定 WHERE");
+        }
+        final JdbcItem filter = WrapperBuildUtil.buildBatchWhere(getPm());
+        String sql = WrapperBuildUtil.buildUpdateSql(dbName, fields, idInfo.getDbName()) + filter.sql;
         for (int start = 0; start < valueBeans.size(); start += batchSize) {
             int end = Math.min(valueBeans.size(), start + batchSize);
             final List<T> items = valueBeans.subList(start, end);
             try {
                 List<Object[]> paramValues = items.stream()
-                        .map(value -> WrapperBuildUtil.buildUpdateParams(value, fields, idInfo.getField()))
+                        .map(value -> WrapperBuildUtil.appendBatchWhere(
+                                WrapperBuildUtil.buildUpdateParams(value, fields, idInfo.getField()), filter))
                         .collect(Collectors.toList());
                 result.completed(start, DBHolder.getSqlExecutor().batch(sql, paramValues));
                 if (result.hasFailure()) {

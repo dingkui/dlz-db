@@ -1,5 +1,7 @@
 package com.dlz.db.wrapper;
 
+import com.dlz.db.internal.items.JdbcItem;
+
 import com.dlz.db.exception.DbParameterException;
 import com.dlz.db.internal.inf.IExecutorUDI;
 import com.dlz.db.interceptor.DbPlugin;
@@ -113,7 +115,8 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
                 fields.put(column.getFieldName(), type);
             }
         }
-        String sql = WrapperBuildUtil.buildUpdateSql(tableName, sqlColumns, idDbName);
+        final JdbcItem filter = WrapperBuildUtil.buildBatchWhere(this);
+        String sql = WrapperBuildUtil.buildUpdateSql(tableName, sqlColumns, idDbName) + filter.sql;
         final String logicDeleteField = DbPlugin.getLogicDeleteField(tableName);
 
         for (int start = 0; start < valueBeans.size(); start += batchSize) {
@@ -125,7 +128,8 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
                             if (logicDeleteField != null && value.get(logicDeleteField) == null) {
                                 value.set(logicDeleteField, 0);
                             }
-                            return WrapperBuildUtil.buildUpdateParams(value, fields, idFieldName);
+                            return WrapperBuildUtil.appendBatchWhere(
+                                    WrapperBuildUtil.buildUpdateParams(value, fields, idFieldName), filter);
                         })
                         .collect(Collectors.toList());
                 result.completed(start, DBHolder.getSqlExecutor().batch(sql, paramValues));

@@ -1,5 +1,12 @@
 package com.dlz.db.wrapper;
 
+import com.dlz.db.internal.sql.SqlText;
+import com.dlz.db.util.SqlUtil;
+import com.dlz.db.internal.para.ParaMap;
+import com.dlz.db.option.point.UpdateNullFieldPoint;
+import com.dlz.db.option.DbOption;
+import com.dlz.db.exception.DbParameterException;
+import com.dlz.db.internal.items.JdbcItem;
 import com.dlz.db.core.anno.IdType;
 import com.dlz.db.internal.condition.Condition;
 import com.dlz.db.internal.mapper.dbtype.TableColumnMapper;
@@ -148,6 +155,35 @@ public class WrapperBuildUtil {
         }
     }
 
+    /** 固定列批量更新仍按主键匹配，额外条件与本次插件过滤共同限制目标行。 */
+    static JdbcItem buildBatchWhere(TableUpdate maker) {
+        if (!maker.updateSets.isEmpty()) {
+            throw new DbParameterException("批量更新使用每条数据的完整字段，不支持同时设置 SET 值");
+        }
+        DbOptions effective = DBHolder.effectiveOptions(maker, DbOperation.UPDATE);
+        for (DbOption option : effective.asList()) {
+            if (!option.supports(DbOperation.UPDATE) || !(option instanceof WherePoint)
+                    || option instanceof UpdateNullFieldPoint) {
+                throw new DbParameterException("批量更新仅支持 WHERE 过滤选项，不支持：" + option.key());
+            }
+        }
+        Condition condition = maker.where().clone();
+        applyWherePoints(maker, condition, effective);
+        ParaMap<?> params = new ParaMap<>();
+        params.addParas(maker.getPara());
+        String where = condition.getRunsql(params);
+        where = SqlUtil.getConditionStr(where, params.getPara());
+        where = SqlUtil.replaceSql(where, params.getPara(), 0);
+        where = SqlText.compact(where).trim();
+        params.getSqlItem().setSqlRun(where.isEmpty() ? "" : " AND (" + where.substring(5).trim() + ")");
+        return SqlUtil.dealParmToJdbc(params);
+    }
+
+    static Object[] appendBatchWhere(Object[] values, JdbcItem where) {
+        Object[] result = java.util.Arrays.copyOf(values, values.length + where.paras.length);
+        System.arraycopy(where.paras, 0, result, values.length, where.paras.length);
+        return result;
+    }
     /** 将桩点片段作为独立子条件并入 WHERE（参数一并注册）。 */
     private static void appendWhereFragment(Condition where, SqlFragment fragment) {
         final Condition child = new Condition(where.getTableName());
