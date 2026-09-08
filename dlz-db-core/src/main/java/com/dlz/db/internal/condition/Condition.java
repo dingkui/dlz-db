@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 public class Condition implements ICondAndOr<Condition>, ICondAddByKey<Condition>, ICondAddByFn<Condition>, Cloneable {
-    boolean isMake = false;
     String runSql;
     JSONMap paras = new JSONMap();
     List<Condition> children = new ArrayList<>();
@@ -29,12 +28,6 @@ public class Condition implements ICondAndOr<Condition>, ICondAddByKey<Condition
     }
 
     private void make(ParaMap pm) {
-        if (isMake) {
-            pm.addParas(paras);
-            return;
-        }
-        isMake = true;
-
         if (builder != null) {
 //            if (builder == DbBuildEnum.sql || builder == DbBuildEnum.apply) {
             if (builder == DbBuildEnum.sql) {
@@ -72,9 +65,8 @@ public class Condition implements ICondAndOr<Condition>, ICondAddByKey<Condition
         Condition condition = new Condition(tableName);
         condition.builder = builder;
         condition.paras.putAll(paras);
-        condition.children.addAll(children);
-        condition.isMake = false;
-        condition.runSql = "";
+        for (Condition child : children) condition.children.add(child.clone());
+        condition.runSql = runSql;
         return condition;
     }
 
@@ -84,19 +76,16 @@ public class Condition implements ICondAndOr<Condition>, ICondAddByKey<Condition
     }
 
     public Condition setRunSql(String runSql) {
-        isMake = false;
         this.runSql = runSql;
         return this;
     }
 
     public Condition addPara(String key, Object value) {
-        isMake = false;
         paras.put(key, value);
         return this;
     }
 
     public Condition addParas(JSONMap paras) {
-        isMake = false;
         this.paras.putAll(paras);
         return this;
     }

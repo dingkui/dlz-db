@@ -109,8 +109,9 @@ public class WrapperBuildUtil {
      */
     public static void buildWhere(AQuery maker) {
         // 应用桩点：逻辑删除/租户/权限 等自动注入 WHERE 条件
-        applyWherePoints(maker);
-        String where = maker.where().getRunsql(maker);
+        Condition condition = maker.where().clone();
+        applyWherePoints(maker, condition);
+        String where = condition.getRunsql(maker);
         if (!maker.isAllowFullQuery() && StringUtils.isEmpty(where)) {
             where = "WHERE false";
         }
@@ -121,7 +122,7 @@ public class WrapperBuildUtil {
      * 应用 WherePoint 桩点：合并拦截器供给的默认 Option 与调用点 Option，
      * 将各桩点返回的 SQL 片段并入 WHERE 条件树。
      */
-    private static void applyWherePoints(AQuery maker) {
+    private static void applyWherePoints(AQuery maker, Condition condition) {
         final DbOperation operation = maker instanceof TableUpdate ? DbOperation.UPDATE
                 : maker instanceof TableDelete ? DbOperation.DELETE
                 : DbOperation.SELECT;
@@ -131,11 +132,11 @@ public class WrapperBuildUtil {
             return;
         }
         final CrudContext context = new CrudContext(operation, maker.getTableName(), null, effective,
-                maker.where().getColumns());
+                condition.getColumns());
         for (WherePoint point : points) {
             SqlFragment fragment = point.contributeWhere(context);
             if (fragment != null) {
-                appendWhereFragment(maker.where(), fragment);
+                appendWhereFragment(condition, fragment);
             }
         }
     }
@@ -158,7 +159,8 @@ public class WrapperBuildUtil {
     public static void buildInsertSql(TableInsert maker) {
         StringBuilder sbColumns = new StringBuilder();
         StringBuilder sbValues = new StringBuilder();
-        final Map<String, Object> insertValues = maker.insertValues;
+        final Map<String, Object> insertValues = new HashMap<>();
+        maker.insertValues.forEach(insertValues::put);
         if (insertValues.isEmpty()) {
             throw new SystemException("插入字段信息未设置");
         }

@@ -91,10 +91,24 @@ public class PojoQuery<T> extends APojoQuery<PojoQuery<T>, T, TableQuery> implem
         return auto(req, (key) -> PojoCache.isColumnExists(tableName, key));
     }
 
+    @Override public JdbcItem jdbcSql() { return buildQuery(false); }
+
+    /** Bean 条件只参与本次构建，重复执行或更换 Bean 不污染显式条件。 */
+    private JdbcItem buildQuery(boolean count) {
+        com.dlz.db.internal.condition.Condition original = getPm().where();
+        try {
+            getPm().where(original);
+            if (valueBean != null || queryBean != null) {
+                List<Field> fields = PojoCache.getBeanFields(getBeanClass());
+                if (valueBean != null) wrapValues(fields, valueBean);
+                if (queryBean != null) wrapQuery(fields, queryBean);
+            }
+            return count ? getPm().jdbcCnt() : getPm().jdbcSql();
+        } finally { getPm().where(original); }
+    }
     @Override
     public JdbcItem jdbcCnt() {
-        generatWithBean();
-        return getPm().jdbcCnt();
+        return buildQuery(true);
     }
 
     @Override

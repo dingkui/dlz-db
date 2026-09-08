@@ -144,12 +144,12 @@ public class SqlUtil {
      */
     public static SqlItem dealParm(ParaMap paraMap, int dealType) {
         SqlItem sqlItem = paraMap.getSqlItem();
-        if (sqlItem.getSqlKey() == null && paraMap instanceof AParaTable) {
+        if (paraMap instanceof AParaTable) {
             WrapperBuildUtil.buildSql((AParaTable) paraMap);
         }
         String sql = sqlItem.getSqlDeal();
         String sqlInput = sqlItem.getSqlKey();
-        if (sql == null && sqlInput != null) {
+        if (sqlInput != null) {
             sql = createSqlDeal(paraMap.getPara(), sqlInput);
             sqlItem.setSqlDeal(sql);
         }
