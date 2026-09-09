@@ -3,7 +3,6 @@ package com.dlz.db.internal.holder;
 import com.dlz.db.core.*;
 import com.dlz.db.core.ds.DataSourceConfig;
 import com.dlz.db.interceptor.DbPlugin;
-import com.dlz.db.interceptor.LogicDeleteInterceptor;
 import com.dlz.db.internal.SegmentIdGenerator;
 import com.dlz.db.internal.service.ICommService;
 import com.dlz.db.internal.service.impl.CommServiceImpl;
@@ -58,7 +57,7 @@ public class DBHolder {
             // 自动注册逻辑删除插件（根据配置判断是否启用）
             String logicDeleteField = sqlConfig.getLogicDeleteField();
             if (logicDeleteField != null && !logicDeleteField.isEmpty()) {
-                DbPlugin.registerInterceptor(new LogicDeleteInterceptor(logicDeleteField));
+                DbPlugin.register(com.dlz.db.plugin.DbOptionPlugin.of(new LogicDeleteOption(logicDeleteField)));
             }
             DbPlugin.freezeDefaultOptions();
             dbAdapter = candidate;
@@ -141,7 +140,7 @@ public class DBHolder {
     }
 
     /** 没有执行作用域时，手动创建的上下文拥有独立快照。 */
-    public static com.dlz.db.internal.holder.OptionValues currentOptionValues() {
+    public static OptionValues currentOptionValues() {
         OptionExecution execution = OPTION_EXECUTION.get();
         return execution == null ? new OptionValues(false) : execution.values;
     }

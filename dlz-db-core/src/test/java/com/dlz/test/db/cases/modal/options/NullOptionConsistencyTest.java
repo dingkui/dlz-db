@@ -7,6 +7,8 @@ import com.dlz.db.option.*;
 import com.dlz.db.wrapper.*;
 import com.dlz.kit.json.JSONMap;
 import com.dlz.test.db.config.BaseDBTest;
+import com.dlz.test.db.config.DefaultPlugins;
+import com.dlz.db.plugin.DbOptionPlugin;
 import org.junit.jupiter.api.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -15,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /** 全局、调用点、Wrapper 的空值选项必须在同一阶段生效。 */
 class NullOptionConsistencyTest extends BaseDBTest {
     static final String TABLE="null_option_consistency";
-    private List<SqlBuildInterceptor> plugins;
+    private List<DbOptionPlugin> plugins;
     @TableName(TABLE) public static class Row {
         @TableId(type=IdType.INPUT) public Long id;
         public String label;
@@ -23,14 +25,14 @@ class NullOptionConsistencyTest extends BaseDBTest {
         public Row(long id) {this.id=id;}
     }
     @BeforeEach void prepare() {
-        plugins=new ArrayList<>(DbPlugin.getInterceptors()); DbPlugin.clearInterceptors();
+        plugins=new ArrayList<>(DefaultPlugins.snapshot()); DefaultPlugins.clear();
         DB.jdbc.execute("CREATE TABLE IF NOT EXISTS "+TABLE+"(id INTEGER PRIMARY KEY,label TEXT DEFAULT 'default',note TEXT)");
         DB.jdbc.execute("DELETE FROM "+TABLE);
     }
-    @AfterEach void restore() { DbPlugin.clearInterceptors(); plugins.forEach(DbPlugin::registerInterceptor); }
+    @AfterEach void restore() { DefaultPlugins.clear(); plugins.forEach(DefaultPlugins::register); }
     JSONMap row(long id) {return new JSONMap().set("id",id).set("label",null).set("note","note");}
     String label(long id) { Object value=DB.jdbc.one("SELECT label FROM "+TABLE+" WHERE id=?",id).get("label"); return value == null ? null : value.toString(); }
-    void global(DbOption option) { DbPlugin.registerInterceptor((op,table)->Collections.singletonList(option)); }
+    void global(DbOption option) { DefaultPlugins.register(() ->Collections.singletonList(option)); }
     @Test void globalInsertNullWorksForTableAndPojo() {
         global(InsertOption.INCLUDE_NULL);
         DB.table.insert(TABLE,row(1)); DB.pojo.insert(new Row(2));
@@ -91,7 +93,7 @@ class NullOptionConsistencyTest extends BaseDBTest {
     }
     @Test void oneBuildConsultsDefaultsOnce() {
         AtomicInteger calls=new AtomicInteger();
-        DbPlugin.registerInterceptor((op,table)-> {
+        DefaultPlugins.register(() -> {
             calls.incrementAndGet(); return Collections.singletonList(InsertOption.INCLUDE_NULL);
         });
         DB.pojo.insert(new Row(1));

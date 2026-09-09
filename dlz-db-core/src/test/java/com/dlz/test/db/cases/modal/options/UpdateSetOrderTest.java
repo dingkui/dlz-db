@@ -5,13 +5,14 @@ import com.dlz.db.core.anno.IdType;
 import com.dlz.db.core.anno.TableId;
 import com.dlz.db.core.anno.TableName;
 import com.dlz.db.interceptor.DbPlugin;
-import com.dlz.db.interceptor.SqlBuildInterceptor;
+import com.dlz.db.plugin.DbOptionPlugin;
 import com.dlz.db.option.*;
 import com.dlz.db.wrapper.PojoUpdate;
 import com.dlz.db.wrapper.TableInsert;
 import com.dlz.db.wrapper.TableUpdate;
 import com.dlz.kit.json.JSONMap;
 import com.dlz.test.db.config.BaseDBTest;
+import com.dlz.test.db.config.DefaultPlugins;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -26,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /** 所有赋值入口只保留最终值，过滤后不回退到旧值。 */
 class UpdateSetOrderTest extends BaseDBTest {
     private static final String TABLE = "update_set_final_value";
-    private List<SqlBuildInterceptor> plugins;
+    private List<DbOptionPlugin> plugins;
 
     @TableName(TABLE)
     public static class Row {
@@ -47,8 +48,8 @@ class UpdateSetOrderTest extends BaseDBTest {
 
     @BeforeEach
     void prepare() {
-        plugins = new ArrayList<>(DbPlugin.getInterceptors());
-        DbPlugin.clearInterceptors();
+        plugins = new ArrayList<>(DefaultPlugins.snapshot());
+        DefaultPlugins.clear();
         DB.jdbc.execute("CREATE TABLE IF NOT EXISTS " + TABLE + "(id INTEGER PRIMARY KEY,label TEXT DEFAULT 'default',memo TEXT)");
         DB.jdbc.execute("DELETE FROM " + TABLE);
         DB.jdbc.execute("INSERT INTO " + TABLE + " VALUES(1,'old','old'),(2,'old','old')");
@@ -56,8 +57,8 @@ class UpdateSetOrderTest extends BaseDBTest {
 
     @AfterEach
     void restore() {
-        DbPlugin.clearInterceptors();
-        plugins.forEach(DbPlugin::registerInterceptor);
+        DefaultPlugins.clear();
+        plugins.forEach(DefaultPlugins::register);
     }
 
     private JSONMap values(String label) {
@@ -135,7 +136,7 @@ class UpdateSetOrderTest extends BaseDBTest {
 
     @Test
     void globalNullOptionAlsoAppliesToDirectSet() {
-        DbPlugin.registerInterceptor((op, table) -> Collections.singletonList(UpdateOption.INCLUDE_NULL));
+        DefaultPlugins.register(() -> Collections.singletonList(UpdateOption.INCLUDE_NULL));
         DB.table.updateWrapper(TABLE).set("label", null).eq("id", 1).execute();
         assertNull(label(1));
     }

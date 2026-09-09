@@ -8,6 +8,8 @@ import com.dlz.db.option.point.*;
 import com.dlz.db.option.point.context.*;
 import com.dlz.db.sql.SqlFragment;
 import com.dlz.test.db.config.BaseDBTest;
+import com.dlz.test.db.config.DefaultPlugins;
+import com.dlz.db.plugin.DbOptionPlugin;
 import org.junit.jupiter.api.*;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -15,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /** 实体类型贯穿门面、Wrapper、删除改写和批量字段补充。 */
 class OptionEntityContextTest extends BaseDBTest {
     static final String TABLE="option_entity_context";
-    private List<SqlBuildInterceptor> plugins;
+    private List<DbOptionPlugin> plugins;
     @TableName(TABLE) public static class Row {
         @TableId(type=IdType.INPUT) public Long id;
         public String label="label";
@@ -23,11 +25,11 @@ class OptionEntityContextTest extends BaseDBTest {
         public Row(long id) {this.id=id;}
     }
     @BeforeEach void prepare() {
-        plugins=new ArrayList<>(DbPlugin.getInterceptors());DbPlugin.clearInterceptors();
+        plugins=new ArrayList<>(DefaultPlugins.snapshot());DefaultPlugins.clear();
         DB.jdbc.execute("CREATE TABLE IF NOT EXISTS "+TABLE+"(id INTEGER PRIMARY KEY,label TEXT,deleted INTEGER)");
         DB.jdbc.execute("DELETE FROM "+TABLE);
     }
-    @AfterEach void restore() {DbPlugin.clearInterceptors();plugins.forEach(DbPlugin::registerInterceptor);}
+    @AfterEach void restore() {DefaultPlugins.clear();plugins.forEach(DefaultPlugins::register);}
     static class Capture extends LogicDeleteOption implements InsertNullFieldPoint, UpdateNullFieldPoint, SelectLockPoint, DeleteModePoint {
         final Class<?> type;
         final Set<String> visited=new HashSet<>();
@@ -42,7 +44,7 @@ class OptionEntityContextTest extends BaseDBTest {
     }
     @Test void pojoCrudAndLogicalRewriteRetainEntityType() {
         Capture capture=new Capture(Row.class);
-        DbPlugin.registerInterceptor((op,table)->Collections.singletonList(capture));
+        DefaultPlugins.register(() ->Collections.singletonList(capture));
         DB.pojo.insert(new Row(1));
         DB.pojo.selectWrapper(Row.class).eq("id",1).queryOne();
         DB.pojo.updateById(new Row(1));
@@ -52,12 +54,12 @@ class OptionEntityContextTest extends BaseDBTest {
     }
     @Test void tableOnlyOperationHasNoEntityType() {
         Capture capture=new Capture(null);
-        DbPlugin.registerInterceptor((op,table)->Collections.singletonList(capture));
+        DefaultPlugins.register(() ->Collections.singletonList(capture));
         DB.table.selectWrapper(TABLE).jdbcSql();
         assertTrue(capture.visited.contains("where"));
     }
     @Test void batchInsertCarriesEntityType() {
-        DbPlugin.registerInterceptor((op,table)->Collections.singletonList(new BatchCapture()));
+        DefaultPlugins.register(() ->Collections.singletonList(new BatchCapture()));
         DB.batch.insert(Collections.singletonList(new Row(1))).throwIfFailed();
     }
     static class BatchCapture implements DbOption, InsertFieldPoint {

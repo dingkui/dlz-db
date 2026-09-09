@@ -13,6 +13,25 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** 默认注册只执行一次，并在发布前校验操作与桩点冲突。 */
 class DefaultOptionRegistryTest {
+    @Test void legacyDynamicSupplyFailsAtRegistrationWithoutBeingInvoked() {
+        DefaultOptionRegistry registry = new DefaultOptionRegistry();
+        AtomicInteger calls = new AtomicInteger();
+        com.dlz.db.interceptor.SqlBuildInterceptor old = (operation, table) -> {
+            calls.incrementAndGet();
+            return Collections.emptyList();
+        };
+        DbParameterException error = assertThrows(DbParameterException.class, () -> registry.register(old));
+        assertTrue(error.getMessage().contains("DbOptionPlugin"));
+        assertEquals(0,calls.get());
+        assertTrue(registry.getOptions().isEmpty());
+    }
+
+    @Test void builtInLegacyNameStillContributesAStaticDefault() {
+        DefaultOptionRegistry registry = new DefaultOptionRegistry();
+        registry.register(new com.dlz.db.interceptor.LogicDeleteInterceptor("deleted"));
+        assertNotNull(registry.effectiveOptions(DbOperation.DELETE,null).get(LogicDeleteOption.class));
+    }
+
     static class Named implements DbOption {
         final String name;
         final DbOperation operation;

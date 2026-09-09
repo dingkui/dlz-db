@@ -31,7 +31,10 @@ import java.util.List;
  * @author dingkui
  * @since 8.0.0
  */
+@Deprecated
 public class LogicDeleteInterceptor implements SqlBuildInterceptor {
+    @Override public List<DbOption> defaultOptions() { return Collections.singletonList(option); }
+
 
     private final LogicDeleteOption option;
 

@@ -8,6 +8,8 @@ import com.dlz.db.option.point.WherePoint;
 import com.dlz.db.option.point.context.CrudContext;
 import com.dlz.db.sql.SqlFragment;
 import com.dlz.test.db.config.BaseDBTest;
+import com.dlz.test.db.config.DefaultPlugins;
+import com.dlz.db.plugin.DbOptionPlugin;
 import org.junit.jupiter.api.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -15,9 +17,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DeletePermissionOptionTest extends BaseDBTest {
     private static final String TABLE = "delete_permission_case";
-    private List<SqlBuildInterceptor> original;
+    private List<DbOptionPlugin> original;
     @TableName(TABLE) public static class Entity { public Long id; public Integer tenantId, deleted; }
-    static final class Tenant implements DbOption, WherePoint {
+    static class Tenant implements DbOption, WherePoint {
         public boolean supports(DbOperation operation) { return operation == DbOperation.DELETE; }
         public SqlFragment contributeWhere(CrudContext context) {
             assertEquals(DbOperation.DELETE, context.getOperation());
@@ -25,15 +27,15 @@ class DeletePermissionOptionTest extends BaseDBTest {
         }
     }
     @BeforeEach void prepare() {
-        original = new ArrayList<>(DbPlugin.getInterceptors());
-        DbPlugin.clearInterceptors();
-        DbPlugin.registerInterceptor(new LogicDeleteInterceptor("deleted"));
+        original = new ArrayList<>(DefaultPlugins.snapshot());
+        DefaultPlugins.clear();
+        DefaultPlugins.register(new LogicDeleteInterceptor("deleted"));
         DB.jdbc.execute("CREATE TABLE IF NOT EXISTS " + TABLE + "(id INTEGER PRIMARY KEY,tenant_id INTEGER,deleted INTEGER)");
         DB.jdbc.execute("DELETE FROM " + TABLE);
         DB.jdbc.execute("INSERT INTO " + TABLE + " VALUES(1,1,0),(2,2,0)");
     }
     @AfterEach void clean() {
-        DbPlugin.clearInterceptors(); original.forEach(DbPlugin::registerInterceptor);
+        DefaultPlugins.clear(); original.forEach(DefaultPlugins::register);
         DB.jdbc.execute("DELETE FROM " + TABLE);
     }
     @Test void logicalDeletePreservesDeleteOnlyOptionsForTableAndPojo() {
@@ -56,11 +58,13 @@ class DeletePermissionOptionTest extends BaseDBTest {
     }
     @Test void interceptorOptionsAreResolvedOncePerDeleteAndDoNotLeakToUpdates() {
         AtomicInteger calls = new AtomicInteger();
-        DbPlugin.registerInterceptor((operation, table) -> {
-            if (operation != DbOperation.DELETE || !TABLE.equals(table)) return Collections.emptyList();
-            calls.incrementAndGet();
-            return Collections.singletonList(new Tenant());
-        });
+        DefaultPlugins.register(() -> Collections.singletonList(new Tenant() {
+            @Override public SqlFragment contributeWhere(CrudContext context) {
+                if (!TABLE.equals(context.getTableName())) return null;
+                context.once(this,calls::incrementAndGet);
+                return super.contributeWhere(context);
+            }
+        }));
         assertEquals(0, DB.table.deleteWrapper(TABLE).eq("id", 2).execute());
         assertEquals(1, calls.get());
         assertEquals(1, DB.table.updateWrapper(TABLE).eq("id", 2).set("tenant_id", 3).execute());

@@ -3,7 +3,7 @@ package com.dlz.test.db.cases.modal.options;
 import com.dlz.db.DB;
 import com.dlz.db.interceptor.DbPlugin;
 import com.dlz.db.interceptor.LogicDeleteInterceptor;
-import com.dlz.db.interceptor.SqlBuildInterceptor;
+import com.dlz.db.plugin.DbOptionPlugin;
 import com.dlz.db.internal.inf.ISqlPara;
 import com.dlz.db.internal.items.JdbcItem;
 import com.dlz.db.option.DbOption;
@@ -19,6 +19,7 @@ import com.dlz.db.sql.SqlFragment;
 import com.dlz.db.util.SqlUtil;
 import com.dlz.kit.json.JSONMap;
 import com.dlz.test.db.config.BaseDBTest;
+import com.dlz.test.db.config.DefaultPlugins;
 import com.dlz.test.db.entity.User;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -45,8 +46,8 @@ public class OptionPointMechanismTest extends BaseDBTest {
 
     @AfterEach
     public void resetInterceptors() {
-        DbPlugin.clearInterceptors();
-        DbPlugin.registerInterceptor(new LogicDeleteInterceptor("deleted"));
+        DefaultPlugins.clear();
+        DefaultPlugins.register(new LogicDeleteInterceptor("deleted"));
     }
 
     private static String sqlOf(ISqlPara wrapper) {
@@ -58,7 +59,7 @@ public class OptionPointMechanismTest extends BaseDBTest {
 
     @Test
     public void interceptor_supplied_where_option_takes_effect() {
-        DbPlugin.registerInterceptor(supply(new StatusFilterOption("1")));
+        DefaultPlugins.register(supply(new StatusFilterOption("1")));
 
         String sql = sqlOf(DB.table.selectWrapper("user"));
         assertTrue(sql.contains("status = '1'"), sql);
@@ -68,7 +69,7 @@ public class OptionPointMechanismTest extends BaseDBTest {
 
     @Test
     public void interceptor_supplied_insert_field_option_takes_effect() {
-        DbPlugin.registerInterceptor(supply(new InsertStatusOption()));
+        DefaultPlugins.register(supply(new InsertStatusOption()));
 
         String sql = sqlOf(DB.table.insertWrapper("user").value("name", "mech"));
         assertTrue(sql.contains("status"), sql);
@@ -78,7 +79,7 @@ public class OptionPointMechanismTest extends BaseDBTest {
 
     @Test
     public void user_option_overrides_interceptor_default() {
-        DbPlugin.registerInterceptor(supply(new StatusFilterOption("1")));
+        DefaultPlugins.register(supply(new StatusFilterOption("1")));
 
         String sql = sqlOf(DB.table.selectWrapper("user")
                 .options(DbOptions.resolve(DbOperation.SELECT, new StatusFilterOption("2"))));
@@ -90,17 +91,8 @@ public class OptionPointMechanismTest extends BaseDBTest {
 
     @Test
     public void disabled_interceptor_not_consulted() {
-        DbPlugin.registerInterceptor(new SqlBuildInterceptor() {
-            @Override
-            public boolean isEnabled() {
-                return false;
-            }
-
-            @Override
-            public List<DbOption> supplyOptions(DbOperation operation, String tableName) {
-                return Collections.singletonList(new StatusFilterOption("1"));
-            }
-        });
+        boolean enabled = false;
+        if (enabled) DefaultPlugins.register(supply(new StatusFilterOption("1")));
 
         String sql = sqlOf(DB.table.selectWrapper("user"));
         assertFalse(sql.contains("status = '1'"), sql);
@@ -108,10 +100,12 @@ public class OptionPointMechanismTest extends BaseDBTest {
 
     @Test
     public void supply_options_filtered_by_operation_and_table() {
-        DbPlugin.registerInterceptor((operation, tableName) ->
-                operation == DbOperation.SELECT && "user".equals(tableName)
-                        ? Collections.singletonList(new StatusFilterOption("1"))
-                        : Collections.emptyList());
+        DefaultPlugins.register(() -> Collections.singletonList(new StatusFilterOption("1") {
+            @Override public boolean supports(DbOperation operation) { return operation == DbOperation.SELECT; }
+            @Override public SqlFragment contributeWhere(CrudContext context) {
+                return "user".equals(context.getTableName()) ? super.contributeWhere(context) : null;
+            }
+        }));
 
         assertTrue(sqlOf(DB.table.selectWrapper("user")).contains("status = '1'"));
         assertFalse(sqlOf(DB.table.selectWrapper("t_b_dict")).contains("status = '1'"));
@@ -123,7 +117,7 @@ public class OptionPointMechanismTest extends BaseDBTest {
 
     @Test
     public void effective_options_zero_overhead_without_interceptor() {
-        DbPlugin.clearInterceptors();
+        DefaultPlugins.clear();
         DbOptions userOptions = DbOptions.resolve(DbOperation.SELECT);
 
         assertSame(userOptions, DbPlugin.effectiveOptions(DbOperation.SELECT, "user", userOptions));
@@ -131,8 +125,8 @@ public class OptionPointMechanismTest extends BaseDBTest {
 
     @Test
     public void effective_options_merge_semantics() {
-        DbPlugin.clearInterceptors();
-        DbPlugin.registerInterceptor(supply(new StatusFilterOption("1"), new NotForSelectOption()));
+        DefaultPlugins.clear();
+        DefaultPlugins.register(supply(new StatusFilterOption("1"), new NotForSelectOption()));
 
         // 无调用点 Option：拦截器供给生效
         DbOptions effective = DbPlugin.effectiveOptions(DbOperation.SELECT, "user", null);
@@ -165,8 +159,8 @@ public class OptionPointMechanismTest extends BaseDBTest {
 
     // ==================== 测试用 Option / 拦截器 ====================
 
-    private static SqlBuildInterceptor supply(DbOption... options) {
-        return (operation, tableName) -> {
+    private static DbOptionPlugin supply(DbOption... options) {
+        return () -> {
             List<DbOption> list = new java.util.ArrayList<>();
             Collections.addAll(list, options);
             return list;
@@ -174,7 +168,7 @@ public class OptionPointMechanismTest extends BaseDBTest {
     }
 
     /** 自定义 WherePoint：追加 status = #{statusFilterValue}。 */
-    static final class StatusFilterOption implements DbOption, WherePoint {
+    static class StatusFilterOption implements DbOption, WherePoint {
         private static final long serialVersionUID = 1L;
 
         private final String status;

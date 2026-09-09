@@ -9,7 +9,6 @@ import com.dlz.db.internal.items.JdbcItem;
 
 import com.dlz.db.exception.DbParameterException;
 import com.dlz.db.internal.inf.IExecutorUDI;
-import com.dlz.db.interceptor.DbPlugin;
 import com.dlz.db.model.BatchResult;
 import com.dlz.db.internal.para.AQuery;
 import com.dlz.db.internal.holder.DBHolder;
@@ -111,7 +110,7 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
     }
 
     public BatchResult batch(List<JSONMap> valueBeans, int batchSize) {
-        return com.dlz.db.internal.holder.DBHolder.withOptions(this, com.dlz.db.option.DbOperation.UPDATE, true,
+        return DBHolder.withOptions(this, DbOperation.UPDATE, true,
                 () -> batchInScope(valueBeans, batchSize));
     }
 
@@ -141,7 +140,9 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
         }
         final JdbcItem filter = WrapperBuildUtil.buildBatchWhere(this);
         String sql = WrapperBuildUtil.buildUpdateSql(tableName, sqlColumns, idDbName) + filter.sql;
-        final String logicDeleteField = DbPlugin.getLogicDeleteField(tableName);
+        com.dlz.db.option.LogicDeleteOption logicDelete = DBHolder.effectiveOptions(this, DbOperation.UPDATE)
+                .get(com.dlz.db.option.LogicDeleteOption.class);
+        final String logicDeleteField = logicDelete == null ? null : logicDelete.getLogicDeleteField(tableName);
 
         for (int start = 0; start < valueBeans.size(); start += batchSize) {
             int end = Math.min(valueBeans.size(), start + batchSize);

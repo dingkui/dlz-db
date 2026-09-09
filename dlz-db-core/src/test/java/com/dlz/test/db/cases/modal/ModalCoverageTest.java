@@ -4,7 +4,7 @@ import com.dlz.db.DB;
 import com.dlz.db.DbConfig;
 import com.dlz.db.dialect.DbDialect;
 import com.dlz.db.exception.DbParameterException;
-import com.dlz.db.interceptor.SqlBuildInterceptor;
+import com.dlz.db.plugin.DbOptionPlugin;
 import com.dlz.db.internal.holder.DBHolder;
 import com.dlz.db.model.BatchResult;
 import com.dlz.db.model.PageRequest;
@@ -76,14 +76,15 @@ class ModalCoverageTest extends BaseDBTest {
     @Test
     void configValidationAndInitialization() {
         DbConfig config = new DbConfig();
-        SqlBuildInterceptor interceptor = (operation, tableName) -> Collections.emptyList();
-        assertSame(config, config.plugin(interceptor));
+        DbOptionPlugin interceptor = () -> Collections.emptyList();
+        // 全局已经初始化，新建配置对象也不能绕过默认集合冻结。
+        assertThrows(DbParameterException.class, () -> config.plugin(interceptor));
         assertSame(config, config.registerDialect((DbDialect) () -> "coverage"));
         assertSame(config, config.sql("coverage", "SELECT 1"));
         assertSame(config, config.sql("key.coverage2", "SELECT 2"));
         assertSame(config, config.logicDeleteField("deleted"));
         assertSame(config, config.columnNameConvertor(String::toUpperCase));
-        assertThrows(DbParameterException.class, () -> config.plugin((SqlBuildInterceptor) null));
+        assertThrows(DbParameterException.class, () -> config.plugin((DbOptionPlugin) null));
         assertThrows(DbParameterException.class, () -> config.registerDialect(null));
         assertThrows(DbParameterException.class, () -> config.sql("", "SELECT 1"));
         assertThrows(DbParameterException.class, () -> config.sql("key", ""));

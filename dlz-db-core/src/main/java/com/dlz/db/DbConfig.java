@@ -32,6 +32,8 @@ public final class DbConfig {
         return this;
     }
 
+    /** 旧插件入口，动态供给实现需迁移到 DbOptionPlugin。 */
+    @Deprecated
     public synchronized DbConfig plugin(SqlBuildInterceptor plugin) {
         ensureMutable();
         require(plugin);

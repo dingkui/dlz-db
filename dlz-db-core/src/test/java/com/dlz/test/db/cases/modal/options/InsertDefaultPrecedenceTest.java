@@ -7,19 +7,21 @@ import com.dlz.db.option.point.InsertFieldPoint;
 import com.dlz.db.option.point.context.*;
 import com.dlz.kit.json.JSONMap;
 import com.dlz.test.db.config.BaseDBTest;
+import com.dlz.test.db.config.DefaultPlugins;
+import com.dlz.db.plugin.DbOptionPlugin;
 import org.junit.jupiter.api.*;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** 字段存在且为 NULL 与字段缺失具有不同含义。 */
 class InsertDefaultPrecedenceTest extends BaseDBTest {
-    private List<SqlBuildInterceptor> plugins;
+    private List<DbOptionPlugin> plugins;
     @BeforeEach void prepare() {
-        plugins=new ArrayList<>(DbPlugin.getInterceptors()); DbPlugin.clearInterceptors();
+        plugins=new ArrayList<>(DefaultPlugins.snapshot()); DefaultPlugins.clear();
         DB.jdbc.execute("CREATE TABLE IF NOT EXISTS insert_default_precedence(id INTEGER PRIMARY KEY,label TEXT)");
         DB.jdbc.execute("DELETE FROM insert_default_precedence");
     }
-    @AfterEach void restore() {DbPlugin.clearInterceptors();plugins.forEach(DbPlugin::registerInterceptor);}
+    @AfterEach void restore() {DefaultPlugins.clear();plugins.forEach(DefaultPlugins::register);}
     static class DefaultLabel implements DbOption, InsertFieldPoint {
         final String key; final String value;
         DefaultLabel(String key,String value) {this.key=key;this.value=value;}
@@ -28,7 +30,7 @@ class InsertDefaultPrecedenceTest extends BaseDBTest {
             return new FieldContribution(Collections.emptyList(),Collections.singletonList(new FieldValue("label",value)));
         }
     }
-    void defaults(DbOption... options) {DbPlugin.registerInterceptor((op,table)->Arrays.asList(options));}
+    void defaults(DbOption... options) {DefaultPlugins.register(() ->Arrays.asList(options));}
     Object label() {return DB.jdbc.one("SELECT label FROM insert_default_precedence").get("label");}
     @Test void explicitNullWinsOverPluginDefault() {
         defaults(new DefaultLabel("label","default"));

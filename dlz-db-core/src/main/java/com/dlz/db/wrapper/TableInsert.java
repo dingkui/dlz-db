@@ -86,7 +86,7 @@ public class TableInsert extends AParaTable implements IExecutorInsert {
     }
 
     public BatchResult batch(List<JSONMap> valueBeans, int batchSize) {
-        return com.dlz.db.internal.holder.DBHolder.withOptions(this, com.dlz.db.option.DbOperation.INSERT, true,
+        return com.dlz.db.internal.holder.DBHolder.withOptions(this, DbOperation.INSERT, true,
                 () -> batchInScope(valueBeans, batchSize));
     }
 
