@@ -129,14 +129,14 @@ public class OptionPointMechanismTest extends BaseDBTest {
         DefaultPlugins.register(supply(new StatusFilterOption("1"), new NotForSelectOption()));
 
         // 无调用点 Option：拦截器供给生效
-        DbOptions effective = DbPlugin.effectiveOptions(DbOperation.SELECT, "user", null);
+        DbOptions effective = DbPlugin.effectiveOptions(DbOperation.SELECT, null);
         assertEquals("1", effective.get(StatusFilterOption.class).getStatus());
         // supports(SELECT)=false 的供给被过滤
         assertNull(effective.get(NotForSelectOption.class));
 
         // 同 key 调用点优先
         DbOptions userOptions = DbOptions.resolve(DbOperation.SELECT, new StatusFilterOption("2"));
-        DbOptions merged = DbPlugin.effectiveOptions(DbOperation.SELECT, "user", userOptions);
+        DbOptions merged = DbPlugin.effectiveOptions(DbOperation.SELECT, userOptions);
         assertEquals("2", merged.get(StatusFilterOption.class).getStatus());
     }
 

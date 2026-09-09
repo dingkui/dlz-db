@@ -22,7 +22,7 @@ public interface IExecutorDelete<ME extends IExecutorDelete> extends IExecutorUD
         Object para=this instanceof AParaPojo ? ((AParaPojo<?,?>)this).getPm() : this;
         DbOptions effective=para instanceof AParaTable
                 ? DBHolder.effectiveOptions((AParaTable<?>)para,DbOperation.DELETE)
-                : DbPlugin.effectiveOptions(DbOperation.DELETE,getTableName(),userOptions(this));
+                : DbPlugin.effectiveOptions(DbOperation.DELETE,userOptions(this));
         CrudContext context=new CrudContext(DbOperation.DELETE,getTableName(),entityType(this),effective);
         DeleteModePoint modePoint=effective.getPointBindings().single(DeleteModePoint.class);
         DeleteMode mode=modePoint == null ? null : modePoint.chooseDeleteMode(context);

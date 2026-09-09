@@ -104,7 +104,7 @@ public class DBHolder {
                 Object para = query instanceof AParaPojo ? ((AParaPojo<?, ?>) query).getPm() : query;
                 AParaTable<?> maker = para instanceof AParaTable ? (AParaTable<?>) para : null;
                 DbOptions options = maker == null ? query.getDbOptions()
-                        : DbPlugin.effectiveOptions(DbOperation.SELECT, maker.getTableName(), query.getDbOptions());
+                        : DbPlugin.effectiveOptions(DbOperation.SELECT, query.getDbOptions());
                 if (maker == null) {
                     for (DbOption option : options.asList()) {
                         if (!(option instanceof ConvertOption))
@@ -142,7 +142,7 @@ public class DBHolder {
         OptionExecution execution = OPTION_EXECUTION.get();
         return execution != null && execution.maker == maker
                 ? execution.options
-                : DbPlugin.effectiveOptions(operation, maker.getTableName(), maker.getDbOptions());
+                : DbPlugin.effectiveOptions(operation, maker.getDbOptions());
     }
 
     /** 没有执行作用域时，手动创建的上下文拥有独立快照。 */
@@ -160,7 +160,7 @@ public class DBHolder {
     public static <R> R withOptions(Object executor, DbOperation operation, boolean batch, Supplier<R> action) {
         AParaTable<?> maker = tableMaker(executor);
         if (maker == null) return action.get();
-        DbOptions options = DbPlugin.effectiveOptions(operation, maker.getTableName(), maker.getDbOptions());
+        DbOptions options = DbPlugin.effectiveOptions(operation, maker.getDbOptions());
         OptionExecution previous = OPTION_EXECUTION.get();
         OPTION_EXECUTION.set(new OptionExecution(maker, options, new OptionValues(batch)));
         try { return action.get(); }
