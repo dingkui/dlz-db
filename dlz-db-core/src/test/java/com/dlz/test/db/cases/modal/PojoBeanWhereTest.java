@@ -2,7 +2,7 @@ package com.dlz.test.db.cases.modal;
 
 import com.dlz.db.DB;
 import com.dlz.db.core.anno.TableName;
-import com.dlz.db.internal.holder.SqlRunThreadHolder;
+import com.dlz.db.option.DeleteOption;
 import com.dlz.db.internal.items.JdbcItem;
 import com.dlz.db.model.Page;
 import com.dlz.db.wrapper.*;
@@ -18,7 +18,7 @@ class PojoBeanWhereTest extends BaseDBTest {
         DB.jdbc.execute("DELETE FROM pojo_bean_where");
         DB.jdbc.execute("INSERT INTO pojo_bean_where VALUES(1,'one',0),(2,'two',0),(3,'three',0)");
     }
-    @AfterEach void clean() { SqlRunThreadHolder.removeLogicDeleteSetting(); DB.jdbc.execute("DELETE FROM pojo_bean_where"); }
+    @AfterEach void clean() { DB.jdbc.execute("DELETE FROM pojo_bean_where"); }
     private String label(int id) { return DB.jdbc.selectWrapper("SELECT label FROM pojo_bean_where WHERE id=?", id).queryStr(); }
     private int deleted(int id) { return DB.jdbc.selectWrapper("SELECT deleted FROM pojo_bean_where WHERE id=?", id).queryInt(); }
 
@@ -53,8 +53,8 @@ class PojoBeanWhereTest extends BaseDBTest {
     @Test void failedBeanBuildRestoresConditionsAndOneShotDeleteSetting() {
         PojoDelete<Entity> delete = DB.pojo.deleteWrapper(Entity.class).where(bean(1L, "one")).ge("id", 1);
         delete.queryIgnore((name, value) -> { if ("label".equals(name)) throw new IllegalStateException("模拟条件构建失败"); return value == null; });
-        assertThrows(IllegalStateException.class, () -> delete.ignoreLogicDelete(true).execute());
-        assertFalse(SqlRunThreadHolder.isIgnoreLogicDelete());
+        assertThrows(IllegalStateException.class, () -> delete.physical());
+        assertFalse(delete.getDbOptions().has(DeleteOption.PHYSICAL));
         delete.queryIgnore((name, value) -> value == null).where(bean(2L, "two"));
         assertEquals(1, delete.execute()); assertEquals(0, deleted(1)); assertEquals(1, deleted(2));
     }

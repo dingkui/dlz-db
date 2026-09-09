@@ -15,7 +15,6 @@ public class SqlRunThreadHolder {
     public static final ThreadLocal<IConvertorToFieldName> HOLDER_ConvertorToFieldName = new ThreadLocal<>();
     public static final ThreadLocal<INameConverter> HOLDER_NameConvertor = new ThreadLocal<>();
     public static final ThreadLocal<ITableColumnMapper> HOLDER_TableColumnMapper = new ThreadLocal<>();
-    public static final ThreadLocal<Boolean> HOLDER_IgnoreLogicDelete = new ThreadLocal<>();
     public static DataSourceConfig getConfig() {
         return HOLDER_config.get();
     }
@@ -69,20 +68,6 @@ public class SqlRunThreadHolder {
         HOLDER_TableColumnMapper.remove();
     }
 
-    /**
-     * 未设置默认支持逻辑删除
-     * @return
-     */
-    public static Boolean isIgnoreLogicDelete() {
-        final Boolean b = HOLDER_IgnoreLogicDelete.get();
-        return b == Boolean.TRUE;
-    }
-    public static void setIgnoreLogicDelete(Boolean ignoreLogicDelete) {
-        HOLDER_IgnoreLogicDelete.set(ignoreLogicDelete);
-    }
-    public static void removeLogicDeleteSetting() {
-        HOLDER_IgnoreLogicDelete.remove();
-    }
     private static final ThreadLocal<Boolean> RUNNING = new ThreadLocal<>();
 
     /** 嵌套执行恢复外层设置，最外层执行结束清理临时状态。 */

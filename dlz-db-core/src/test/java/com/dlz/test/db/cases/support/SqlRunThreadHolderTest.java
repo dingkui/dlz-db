@@ -21,7 +21,6 @@ class SqlRunThreadHolderTest {
         SqlRunThreadHolder.removeConvertorToFieldName();
         SqlRunThreadHolder.removeColumnNameConvertor();
         SqlRunThreadHolder.removeTableColumnMapper();
-        SqlRunThreadHolder.removeLogicDeleteSetting();
     }
 
     @Test
@@ -100,24 +99,4 @@ class SqlRunThreadHolderTest {
         assertNull(result);
     }
 
-    @Test
-    @DisplayName("IgnoreLogicDelete - 默认false")
-    void testIgnoreLogicDeleteDefault() {
-        assertFalse(SqlRunThreadHolder.isIgnoreLogicDelete());
-    }
-
-    @Test
-    @DisplayName("IgnoreLogicDelete - 设置为true")
-    void testIgnoreLogicDeleteTrue() {
-        SqlRunThreadHolder.setIgnoreLogicDelete(true);
-        assertTrue(SqlRunThreadHolder.isIgnoreLogicDelete());
-    }
-
-    @Test
-    @DisplayName("IgnoreLogicDelete - remove后恢复false")
-    void testIgnoreLogicDeleteRemove() {
-        SqlRunThreadHolder.setIgnoreLogicDelete(true);
-        SqlRunThreadHolder.removeLogicDeleteSetting();
-        assertFalse(SqlRunThreadHolder.isIgnoreLogicDelete());
-    }
 }

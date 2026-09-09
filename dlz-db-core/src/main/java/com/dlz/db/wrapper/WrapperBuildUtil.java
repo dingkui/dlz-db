@@ -247,7 +247,8 @@ public class WrapperBuildUtil {
                 : maker.getBeanInputColumns().contains(name) ? FieldSource.BEAN : FieldSource.EXPLICIT));
         Map<String,FieldSource> sources = new java.util.LinkedHashMap<>();
         values.keySet().forEach(name -> sources.put(name,inputSources.get(name)));
-        Map<String,Object> replacements = new HashMap<>();
+        Map<String,Object> replacements = options.getOperation() == DbOperation.DELETE
+                ? new HashMap<>(original) : new HashMap<>();
         List<?> points = sqlOperation == DbOperation.INSERT
                 ? options.getPointBindings().merge(InsertFieldPoint.class)
                 : options.getPointBindings().merge(UpdateFieldPoint.class);

@@ -1,7 +1,7 @@
 package com.dlz.test.db.cases.inf;
 
 import com.dlz.db.wrapper.TableDelete;
-import com.dlz.db.internal.holder.SqlRunThreadHolder;
+import com.dlz.db.option.DeleteOption;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,7 +19,6 @@ class IExecutorDeleteTest {
     @BeforeEach
     void setUp() {
         delete = new TableDelete("user");
-        SqlRunThreadHolder.removeLogicDeleteSetting();
     }
 
     @Test
@@ -29,19 +28,18 @@ class IExecutorDeleteTest {
         
         assertNotNull(result);
         assertSame(delete, result);
-        assertTrue(SqlRunThreadHolder.isIgnoreLogicDelete());
-        SqlRunThreadHolder.removeLogicDeleteSetting();
+        assertTrue(delete.getDbOptions().has(DeleteOption.PHYSICAL));
     }
 
     @Test
     @DisplayName("测试 ignoreLogicDelete(false)")
     void testIgnoreLogicDeleteFalse() {
+        delete.ignoreLogicDelete(true);
         TableDelete result = delete.ignoreLogicDelete(false);
         
         assertNotNull(result);
         assertSame(delete, result);
-        assertFalse(SqlRunThreadHolder.isIgnoreLogicDelete());
-        SqlRunThreadHolder.removeLogicDeleteSetting();
+        assertFalse(delete.getDbOptions().has(DeleteOption.PHYSICAL));
     }
 
     @Test

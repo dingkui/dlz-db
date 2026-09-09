@@ -1,165 +1,84 @@
 package com.dlz.db.option;
 
+import com.dlz.db.exception.DbParameterException;
 import com.dlz.db.internal.holder.PojoCache;
-import com.dlz.db.internal.holder.SqlRunThreadHolder;
-import com.dlz.db.option.point.DeleteModePoint;
-import com.dlz.db.option.point.DeletedDataPoint;
-import com.dlz.db.option.point.InsertFieldPoint;
-import com.dlz.db.option.point.LogicDeleteValuePoint;
-import com.dlz.db.option.point.WherePoint;
-import com.dlz.db.option.point.context.CrudContext;
-import com.dlz.db.option.point.context.DeleteMode;
-import com.dlz.db.option.point.context.DeletedDataMode;
-import com.dlz.db.option.point.context.FieldContribution;
-import com.dlz.db.option.point.context.FieldContext;
-import com.dlz.db.option.point.context.FieldValue;
-import com.dlz.db.option.point.context.ValueContext;
+import com.dlz.db.option.point.*;
+import com.dlz.db.option.point.context.*;
+import com.dlz.db.plugin.LogicDeletePlugin;
 import com.dlz.db.sql.SqlFragment;
 import com.dlz.db.util.DbConvertUtil;
 import com.dlz.kit.json.JSONMap;
-
 import java.lang.reflect.Field;
-import java.util.Collections;
-import java.util.Locale;
+import java.util.*;
 
-/**
- * 逻辑删除选项。
- *
- * <p>通过实现 {@link WherePoint}、{@link InsertFieldPoint}、{@link LogicDeleteValuePoint}
- * 三个桩点参与构建：
- * <table border="1">
- * <tr><th>操作</th><th>自动行为</th></tr>
- * <tr><td>查询/更新/删除</td><td>WHERE 追加 {@code deleted = 0}</td></tr>
- * <tr><td>插入</td><td>VALUES 追加 {@code deleted = 0}</td></tr>
- * <tr><td>删除</td><td>由框架改写为 UPDATE {@code deleted = 1}</td></tr>
- * </table>
- *
- * <p>默认由 {@code DB.config.logicDeleteField(...)} 注册的拦截器全局供给；
- * 也可在单次操作中显式传入以覆盖（同 key 调用点优先）。
- */
-public class LogicDeleteOption implements DbOption, WherePoint, InsertFieldPoint, LogicDeleteValuePoint, com.dlz.db.option.point.UpdateFieldPoint {
-    private static final long serialVersionUID = 1L;
-    private static final String WHERE_PARA_KEY = "logicDeleteValue";
+/** 逻辑删除算法统一在 Option 中执行，规则与标记由插件提供。 */
+public class LogicDeleteOption implements DbOption, WherePoint, InsertFieldPoint, UpdateFieldPoint, LogicDeleteValuePoint {
+    private static final long serialVersionUID=1L;
+    private final LogicDeletePlugin plugin;
+    private final String dbColumnName, fieldName;
 
-    private final String fieldName;
-    private final String dbColumnName;
-
+    /** 兼容原来的约定：含指定列的表适用，正常值 0，删除值 1。 */
     public LogicDeleteOption(String fieldName) {
-        fieldName = fieldName.toLowerCase(Locale.ROOT);
-        this.fieldName = DbConvertUtil.toFieldName(fieldName);
-        this.dbColumnName = DbConvertUtil.toDbName(fieldName);
+        dbColumnName=DbConvertUtil.validateDbName(DbConvertUtil.toDbName(fieldName.toLowerCase(Locale.ROOT)),"逻辑删除列");
+        this.fieldName=DbConvertUtil.toFieldName(dbColumnName);
+        plugin=null;
+    }
+    public LogicDeleteOption(LogicDeletePlugin plugin) {
+        this.plugin=Objects.requireNonNull(plugin,"逻辑删除插件不能为空");
+        dbColumnName=null;fieldName=null;
+    }
+    public String key() { return "logicDelete"; }
+
+    private LogicDeletePlugin.Rule rule(CrudContext context) {
+        return context.once(this,()->{
+            LogicDeletePlugin.Rule rule=plugin == null
+                    ? context.hasColumn(dbColumnName) ? new LogicDeletePlugin.Rule(dbColumnName,0,1) : null
+                    : plugin.rule(context);
+            if (rule != null && !context.hasColumn(rule.getColumn()))
+                throw new DbParameterException("逻辑删除列不存在："+context.getTableName()+"."+rule.getColumn());
+            return rule;
+        });
     }
 
-    @Override
-    public String key() {
-        return "logicDelete";
+    @Override public SqlFragment contributeWhere(CrudContext context) {
+        LogicDeletePlugin.Rule rule=rule(context);
+        if (rule == null) return null;
+        DeletedDataPoint deleted=context.getOptions().getPointBindings().single(DeletedDataPoint.class);
+        if (deleted != null && deleted.chooseDeletedData(context)==DeletedDataMode.INCLUDE) return null;
+        DeleteModePoint mode=context.getOptions().getPointBindings().single(DeleteModePoint.class);
+        if (mode != null && mode.chooseDeleteMode(context)==DeleteMode.PHYSICAL) return null;
+        if (context.getWhereColumns().contains(rule.getColumn())) return null;
+        if (rule.getNormalValue()==null) return SqlFragment.trusted(rule.getColumn()+" IS NULL");
+        return SqlFragment.of(rule.getColumn()+" = #{logicDeleteValue}",new JSONMap().set("logicDeleteValue",
+                DbConvertUtil.getVal4Db(context.getTableName(),rule.getColumn(),rule.getNormalValue())));
     }
-
-    public boolean isEnabled() {
-        return dbColumnName != null && !dbColumnName.isEmpty();
+    @Override public FieldContribution contributeInsertFields(FieldContext context) {
+        LogicDeletePlugin.Rule rule=rule(context);
+        if (rule == null || context.getFieldNames().contains(rule.getColumn())) return FieldContribution.EMPTY;
+        return new FieldContribution(Collections.singletonList(new FieldValue(rule.getColumn(),rule.getNormalValue())));
     }
-
-    public String getFieldName() {
-        return fieldName;
-    }
-
-    public String getDbColumnName() {
-        return dbColumnName;
-    }
-
-    // ==================== WherePoint ====================
-
-    @Override
-    public SqlFragment contributeWhere(CrudContext context) {
-        if (SqlRunThreadHolder.isIgnoreLogicDelete()) {
-            return null;
-        }
-        final String tableName = context.getTableName();
-        if (!PojoCache.isColumnExists(tableName, dbColumnName)) {
-            return null;
-        }
-        DeletedDataPoint deletedData = context.getOptions().getPointBindings().single(DeletedDataPoint.class);
-        if (deletedData != null && deletedData.chooseDeletedData(context) == DeletedDataMode.INCLUDE) {
-            return null;
-        }
-        DeleteModePoint deleteMode = context.getOptions().getPointBindings().single(DeleteModePoint.class);
-        if (deleteMode != null && deleteMode.chooseDeleteMode(context) == DeleteMode.PHYSICAL) {
-            return null;
-        }
-        if (context.getWhereColumns().contains(dbColumnName)) {
-            return null;
-        }
-        JSONMap paras = new JSONMap();
-        // WHERE 过滤目标始终是"未删除"行，与操作类型无关
-        paras.put(WHERE_PARA_KEY, DbConvertUtil.getVal4Db(tableName, dbColumnName, notDeletedMarker()));
-        return SqlFragment.of(dbColumnName + " = #{" + WHERE_PARA_KEY + "}", paras);
-    }
-
-    // ==================== InsertFieldPoint ====================
-
-    @Override
-    public FieldContribution contributeInsertFields(FieldContext context) {
-        if (SqlRunThreadHolder.isIgnoreLogicDelete()) {
-            return FieldContribution.EMPTY;
-        }
-        if (!PojoCache.isColumnExists(context.getTableName(), dbColumnName)) {
-            return FieldContribution.EMPTY;
-        }
-        if (context.getFieldNames().contains(dbColumnName)) {
-            return FieldContribution.EMPTY;
-        }
-        return new FieldContribution(Collections.singletonList(new FieldValue(dbColumnName, markerValue(context.getOperation()))));
-    }
-
-    /** 固定列批更新的缺省标记也从字段桩点供给，不修改调用者数据。 */
     @Override public FieldContribution contributeUpdateFields(FieldContext context) {
         return context.isBatch() ? contributeInsertFields(context) : FieldContribution.EMPTY;
     }
-
-    // ==================== LogicDeleteValuePoint ====================
-
-    @Override
-    public Object provideLogicDeleteValue(ValueContext context) {
-        return markerValue(context.getOperation());
+    @Override public FieldValue logicDelete(CrudContext context) {
+        LogicDeletePlugin.Rule rule=rule(context);
+        if (rule == null) return null;
+        Object value=provideLogicDeleteValue(new ValueContext(DbOperation.DELETE,context.getTableName(),
+                DbConvertUtil.toFieldName(rule.getColumn()),rule.getColumn(),rule.getDeletedValue(),null));
+        return new FieldValue(rule.getColumn(),value,true);
+    }
+    /** 旧子类覆写标记值仍生效；新插件的值来自本次规则快照。 */
+    @Override public Object provideLogicDeleteValue(ValueContext context) {
+        return plugin == null ? context.getOperation()==DbOperation.DELETE ? 1 : 0 : context.getValue();
     }
 
-    /** 删除标记值：DELETE 改写为 UPDATE 时的 SET 值；其他操作（INSERT 默认值）为未删除标记。 */
-    private Object markerValue(DbOperation operation) {
-        return operation == DbOperation.DELETE ? 1 : 0;
-    }
-
-    /** WHERE 过滤使用的"未删除"标记值。 */
-    private Object notDeletedMarker() {
-        return 0;
-    }
-
-    // ==================== 框架内部使用的辅助方法 ====================
-
-    /** 当前线程是否跳过逻辑删除且表含逻辑删除字段（DELETE 改写前的判断）。 */
-    public boolean appliesTo(String tableName) {
-        return !SqlRunThreadHolder.isIgnoreLogicDelete()
-                && PojoCache.isColumnExists(tableName, dbColumnName);
-    }
-
-    /** 获取指定表的逻辑删除字段名（Bean 属性形式）；未启用或表无该字段返回 null。 */
-    public String getLogicDeleteField(String tableName) {
-        if (SqlRunThreadHolder.isIgnoreLogicDelete()) {
-            return null;
-        }
-        if (!PojoCache.isColumnExists(tableName, dbColumnName)) {
-            return null;
-        }
-        return fieldName;
-    }
-
-    /** 获取指定表的逻辑删除字段（Bean Field 形式）；未启用或表无该字段返回 null。 */
-    public Field getLogicDeleteField(String tableName, Class<?> beanClass) {
-        if (SqlRunThreadHolder.isIgnoreLogicDelete()) {
-            return null;
-        }
-        if (!PojoCache.isColumnExists(tableName, dbColumnName)) {
-            return null;
-        }
-        return PojoCache.getLogicDeleteInfo(beanClass, fieldName);
+    /** 以下仅保留固定列构造方式的兼容读取，核心执行不依赖这些辅助方法。 */
+    public boolean isEnabled() { return true; }
+    public String getDbColumnName() { return dbColumnName; }
+    public String getFieldName() { return fieldName; }
+    public boolean appliesTo(String table) { return dbColumnName != null && PojoCache.isColumnExists(table,dbColumnName); }
+    public String getLogicDeleteField(String table) { return appliesTo(table) ? fieldName : null; }
+    public Field getLogicDeleteField(String table,Class<?> entity) {
+        return appliesTo(table) ? PojoCache.getLogicDeleteInfo(entity,fieldName) : null;
     }
 }

@@ -6,7 +6,7 @@ import com.dlz.db.internal.inf.ISqlQuery;
 import com.dlz.db.internal.para.APojoQuery;
 
 import com.dlz.db.internal.condition.Condition;
-import com.dlz.db.internal.holder.SqlRunThreadHolder;
+import com.dlz.db.option.DbOptions;
 import com.dlz.db.internal.items.JdbcItem;
 import java.util.function.Supplier;
 
@@ -44,13 +44,7 @@ public class PojoDelete<T> extends APojoQuery<PojoDelete<T>,T, TableDelete> impl
 
     @Override
     public int execute() {
-        try {
-            // 内层删除器共享选项及完整条件，逻辑改写与物理执行均只生成一次 Bean 条件。
-            return withBeanWhere(() -> getPm().execute());
-        } finally {
-            // Bean 构建可能在进入内层 execute 前失败，此时也要清理一次性删除设置。
-            SqlRunThreadHolder.removeLogicDeleteSetting();
-        }
+        return withBeanWhere(() -> getPm().execute());
     }
 
     @Override
@@ -59,6 +53,8 @@ public class PojoDelete<T> extends APojoQuery<PojoDelete<T>,T, TableDelete> impl
     }
 
     public int physical(){
-        return this.ignoreLogicDelete(true).execute();
+        DbOptions previous=getDbOptions();
+        try { return ignoreLogicDelete(true).execute(); }
+        finally { options(previous); }
     }
 }
