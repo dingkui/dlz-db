@@ -16,6 +16,13 @@ public abstract class AParaTable<T extends AParaTable> extends ParaMap<T>
     private static final long serialVersionUID = 8374167270612933157L;
     private final String tableName;
     private Class<?> entityType;
+    private java.util.Set<String> beanInputColumns = java.util.Collections.emptySet();
+
+    /** 仅在 Pojo 本次构建期间标明 Bean 来源，不保存第二份 SET 值。 */
+    public java.util.Set<String> getBeanInputColumns() { return beanInputColumns; }
+    public void setBeanInputColumns(java.util.Set<String> columns) {
+        beanInputColumns = java.util.Collections.unmodifiableSet(new java.util.HashSet<>(columns));
+    }
 
     /** Pojo 构造器绑定的实体类型；按表名操作时为空。 */
     public Class<?> getEntityType() { return entityType; }

@@ -42,14 +42,19 @@ public class PojoUpdate<T> extends APojoQuery<PojoUpdate<T>, T, TableUpdate> imp
     /** 保留显式 SET/WHERE，Bean 产生的字段和条件只用于当前 SQL。 */
     @Override public JdbcItem jdbcSql() {
         Map<String, Object> explicit = new HashMap<>(getPm().updateSets);
+        java.util.Set<String> previousSources = getPm().getBeanInputColumns();
         com.dlz.db.internal.condition.Condition where = getPm().where();
         try {
             getPm().updateSets.clear();
             getPm().where(where);
             generatWithBean();
+            java.util.Set<String> beanColumns = new java.util.HashSet<>(getPm().updateSets.keySet());
+            beanColumns.removeAll(explicit.keySet());
+            getPm().setBeanInputColumns(beanColumns);
             getPm().updateSets.putAll(explicit);
             return getPm().jdbcSql();
         } finally {
+            getPm().setBeanInputColumns(previousSources);
             getPm().updateSets.clear();
             getPm().updateSets.putAll(explicit);
             getPm().where(where);
@@ -122,45 +127,20 @@ public class PojoUpdate<T> extends APojoQuery<PojoUpdate<T>, T, TableUpdate> imp
     }
 
     private BatchResult batchInScope(List<T> valueBeans, int batchSize) {
-        BatchResult.Builder result = BatchResult.builder(valueBeans.size(), batchSize);
-        if (valueBeans.isEmpty()) {
-            return result.build();
+        BatchResult.Builder result = BatchResult.builder(valueBeans.size(),batchSize);
+        if (valueBeans.isEmpty()) return result.build();
+        if (valueBean != null || queryBean != null || getPm().hasCustomIgnore())
+            throw new DbParameterException("批量更新不支持同时设置 Bean 值、Bean 条件或 ignore");
+        IdInfo id = PojoCache.getIdInfo(getBeanClass());
+        if (id == null) throw new DbParameterException("未找到主键字段：" + getTableName());
+        List<Field> fields = PojoCache.getBeanFields(getBeanClass());
+        List<Map<String,Object>> rows = new java.util.ArrayList<>();
+        for (T bean : valueBeans) {
+            Map<String,Object> row = new java.util.LinkedHashMap<>();
+            for (Field field : fields) row.put(PojoCache.getDbName(field),FieldReflections.getValue(bean,field));
+            rows.add(row);
         }
-        final Class<T> beanClass = getBeanClass();
-        String dbName = PojoCache.getTableName(beanClass);
-        final IdInfo idInfo = PojoCache.getIdInfo(beanClass);
-        final List<Field> fields = PojoCache.getBeanFields(beanClass);
-        if(idInfo==null){
-            throw new DbParameterException("未找到主键字段:"+dbName);
-        }
-        valueBeans.forEach(bean -> {
-            Object id = idInfo.getValue(bean);
-            if(id==null){
-                throw new DbParameterException("未设置主键值，无法更新");
-            }
-        });
-        if (valueBean != null || queryBean != null) {
-            throw new DbParameterException("批量更新不支持同时设置 Bean 值或 Bean 条件，请显式指定 WHERE");
-        }
-        final JdbcItem filter = WrapperBuildUtil.buildBatchWhere(getPm());
-        String sql = WrapperBuildUtil.buildUpdateSql(dbName, fields, idInfo.getDbName()) + filter.sql;
-        for (int start = 0; start < valueBeans.size(); start += batchSize) {
-            int end = Math.min(valueBeans.size(), start + batchSize);
-            final List<T> items = valueBeans.subList(start, end);
-            try {
-                List<Object[]> paramValues = items.stream()
-                        .map(value -> WrapperBuildUtil.appendBatchWhere(
-                                WrapperBuildUtil.buildUpdateParams(value, fields, idInfo.getField()), filter))
-                        .collect(Collectors.toList());
-                result.completed(start, DBHolder.getSqlExecutor().batch(sql, paramValues));
-                if (result.hasFailure()) {
-                    break;
-                }
-            } catch (Exception cause) {
-                result.failed(start, cause);
-                break;
-            }
-        }
-        return result.build();
+        return BatchWriteSupport.execute(getPm(),com.dlz.db.option.DbOperation.UPDATE,
+                fields.stream().map(PojoCache::getDbName).collect(Collectors.toList()),rows,id.getDbName(),batchSize);
     }
 }

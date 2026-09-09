@@ -1,30 +1,47 @@
 package com.dlz.db.option.point.context;
 
 import com.dlz.db.option.DbOperation;
+import com.dlz.db.option.DbOptions;
+import java.util.*;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-
-/** 字段聚合时的只读操作快照。 */
-public final class FieldContext extends OperationContext {
-    private final DbOperation operation;
-    private final String tableName;
-    private final Class<?> entityType;
+/** 字段聚合快照：原始输入和最终待写入值分开保存，容器均只读。 */
+public final class FieldContext extends CrudContext {
+    private final DbOperation sqlOperation;
     private final List<String> fieldNames;
+    private final Map<String,Object> inputValues, writeValues;
+    private final Map<String,FieldSource> inputSources, writeSources;
 
+    /** 保留原字段列表构造方式，框架接线使用带值快照的构造器。 */
     public FieldContext(DbOperation operation, String tableName, Class<?> entityType, List<String> fieldNames) {
-        if (operation == null) throw new IllegalArgumentException("operation must not be null");
-        if (tableName == null || tableName.trim().isEmpty()) throw new IllegalArgumentException("tableName must not be empty");
-        this.operation = operation;
-        this.tableName = tableName;
-        this.entityType = entityType;
+        super(operation,tableName,entityType,null);
+        sqlOperation = operation;
         this.fieldNames = fieldNames == null ? Collections.emptyList()
                 : Collections.unmodifiableList(new ArrayList<>(fieldNames));
+        inputValues = writeValues = Collections.emptyMap();
+        inputSources = writeSources = Collections.emptyMap();
     }
 
-    public DbOperation getOperation() { return operation; }
-    public String getTableName() { return tableName; }
-    public Class<?> getEntityType() { return entityType; }
+    public FieldContext(DbOperation operation, DbOperation sqlOperation, String tableName, Class<?> entityType,
+                        DbOptions options, Set<String> whereColumns, Map<String,Object> inputValues,
+                        Map<String,Object> writeValues, Map<String,FieldSource> inputSources,
+                        Map<String,FieldSource> writeSources) {
+        super(operation,tableName,entityType,options,whereColumns);
+        this.sqlOperation = sqlOperation;
+        this.inputValues = readonly(inputValues);
+        this.writeValues = readonly(writeValues);
+        this.inputSources = readonly(inputSources);
+        this.writeSources = readonly(writeSources);
+        fieldNames = Collections.unmodifiableList(new ArrayList<>(writeValues.keySet()));
+    }
+
+    private static <T> Map<String,T> readonly(Map<String,T> values) {
+        return Collections.unmodifiableMap(new LinkedHashMap<>(values));
+    }
+
+    public DbOperation getSqlOperation() { return sqlOperation; }
     public List<String> getFieldNames() { return fieldNames; }
+    public Map<String,Object> getInputValues() { return inputValues; }
+    public Map<String,Object> getWriteValues() { return writeValues; }
+    public Map<String,FieldSource> getInputSources() { return inputSources; }
+    public Map<String,FieldSource> getWriteSources() { return writeSources; }
 }

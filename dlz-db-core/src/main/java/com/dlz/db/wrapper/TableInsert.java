@@ -18,7 +18,6 @@ import com.dlz.kit.json.JSONMap;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -77,6 +76,13 @@ public class TableInsert extends AParaTable implements IExecutorInsert {
         return values;
     }
 
+    /** 插件贡献仍受显式字段忽略规则限制。 */
+    boolean hasCustomIgnore() { return ignore != null; }
+
+    boolean ignoreContribution(String name, Object value) {
+        return ignore != null && ignore.apply(name,value);
+    }
+
     public TableInsert ignore(DlzFn2<String, Object, Boolean> ignore) {
         this.ignore = ignore;
         return this;
@@ -91,37 +97,13 @@ public class TableInsert extends AParaTable implements IExecutorInsert {
     }
 
     private BatchResult batchInScope(List<JSONMap> valueBeans, int batchSize) {
-        BatchResult.Builder result = BatchResult.builder(valueBeans.size(), batchSize);
-        if (valueBeans.isEmpty()) {
-            return result.build();
-        }
-        final String tableName = getTableName();
-        final HashMap<String, Integer> dbColumns = PojoCache.getTableColumnsInfo(tableName);
-        final DbOptions options = WrapperBuildUtil.batchInsertOptions(this);
-        final List<String> columns = new ArrayList<>(dbColumns.keySet());
-
-        for (int start = 0; start < valueBeans.size(); start += batchSize) {
-            int end = Math.min(valueBeans.size(), start + batchSize);
-            final List<JSONMap> items = valueBeans.subList(start, end);
-            try {
-                List<Map<String, Object>> rows = new ArrayList<>(items.size());
-                for (JSONMap value : items) {
-                    Map<String, Object> row = new LinkedHashMap<>();
-                    value.forEach((name, item) -> {
-                        String column = DbConvertUtil.toDbName(name);
-                        if (dbColumns.containsKey(column)) row.put(column, item);
-                    });
-                    rows.add(row);
-                }
-                result.completed(start, WrapperBuildUtil.executeBatchInsert(tableName, null, columns, rows, options));
-                if (result.hasFailure()) {
-                    break;
-                }
-            } catch (Exception cause) {
-                result.failed(start, cause);
-                break;
-            }
-        }
-        return result.build();
+        BatchResult.Builder result = BatchResult.builder(valueBeans.size(),batchSize);
+        if (valueBeans.isEmpty()) return result.build();
+        if (ignore != null || !insertValues.isEmpty())
+            throw new com.dlz.db.exception.DbParameterException("批量插入不支持同时设置单条值或 ignore");
+        List<Map<String,Object>> rows = new ArrayList<>();
+        for (JSONMap row : valueBeans) rows.add(BatchWriteSupport.normalize(getTableName(),row));
+        return BatchWriteSupport.execute(this,DbOperation.INSERT,
+                new ArrayList<>(PojoCache.getTableColumnsInfo(getTableName()).keySet()),rows,null,batchSize);
     }
 }

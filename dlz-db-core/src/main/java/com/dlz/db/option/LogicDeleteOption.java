@@ -37,7 +37,7 @@ import java.util.Locale;
  * <p>默认由 {@code DB.config.logicDeleteField(...)} 注册的拦截器全局供给；
  * 也可在单次操作中显式传入以覆盖（同 key 调用点优先）。
  */
-public class LogicDeleteOption implements DbOption, WherePoint, InsertFieldPoint, LogicDeleteValuePoint {
+public class LogicDeleteOption implements DbOption, WherePoint, InsertFieldPoint, LogicDeleteValuePoint, com.dlz.db.option.point.UpdateFieldPoint {
     private static final long serialVersionUID = 1L;
     private static final String WHERE_PARA_KEY = "logicDeleteValue";
 
@@ -109,6 +109,11 @@ public class LogicDeleteOption implements DbOption, WherePoint, InsertFieldPoint
             return FieldContribution.EMPTY;
         }
         return new FieldContribution(Collections.singletonList(new FieldValue(dbColumnName, markerValue(context.getOperation()))));
+    }
+
+    /** 固定列批更新的缺省标记也从字段桩点供给，不修改调用者数据。 */
+    @Override public FieldContribution contributeUpdateFields(FieldContext context) {
+        return context.isBatch() ? contributeInsertFields(context) : FieldContribution.EMPTY;
     }
 
     // ==================== LogicDeleteValuePoint ====================

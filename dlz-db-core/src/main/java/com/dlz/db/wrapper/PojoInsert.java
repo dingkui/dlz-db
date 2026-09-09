@@ -4,7 +4,6 @@ import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
-import com.dlz.db.option.DbOptions;
 import com.dlz.db.core.anno.IdType;
 import com.dlz.db.internal.inf.IExecutorUDI;
 import com.dlz.db.model.BatchResult;
@@ -32,12 +31,17 @@ public class PojoInsert<T> extends AParaPojo<T, TableInsert> implements IExecuto
     /** 自动字段只参与本次构建，预览或执行后仍可更换 Bean。 */
     @Override public com.dlz.db.internal.items.JdbcItem jdbcSql() {
         Map<String, Object> explicit = new HashMap<>(getPm().insertValues);
+        java.util.Set<String> previousSources = getPm().getBeanInputColumns();
         try {
             getPm().insertValues.clear();
             generatWithBean();
+            java.util.Set<String> beanColumns = new java.util.HashSet<>(getPm().insertValues.keySet());
+            beanColumns.removeAll(explicit.keySet());
+            getPm().setBeanInputColumns(beanColumns);
             getPm().insertValues.putAll(explicit);
             return getPm().jdbcSql();
         } finally {
+            getPm().setBeanInputColumns(previousSources);
             getPm().insertValues.clear();
             getPm().insertValues.putAll(explicit);
         }
@@ -70,49 +74,23 @@ public class PojoInsert<T> extends AParaPojo<T, TableInsert> implements IExecuto
     }
 
     private BatchResult batchInScope(List<T> valueBeans, int batchSize) {
-        BatchResult.Builder result = BatchResult.builder(valueBeans.size(), batchSize);
-        if (valueBeans.isEmpty()) {
-            return result.build();
-        }
-        final Class<T> beanClass = getBeanClass();
-        String dbName = PojoCache.getTableName(beanClass);
-        final IdInfo idInfo = PojoCache.getIdInfo(beanClass);
-        final Field idField = idInfo == null ? null : idInfo.getField();
-        final boolean databaseAutoId = idInfo != null && idInfo.getType() == IdType.AUTO;
-        final boolean generateId = idInfo != null && idInfo.getType() != IdType.AUTO;
-
-        final List<Field> fields = PojoCache.getBeanFields(beanClass)
-                .stream()
-                .filter(field -> !databaseAutoId || idField != field)
+        BatchResult.Builder result = BatchResult.builder(valueBeans.size(),batchSize);
+        if (valueBeans.isEmpty()) return result.build();
+        if (valueBean != null || queryBean != null || !getPm().insertValues.isEmpty() || getPm().hasCustomIgnore())
+            throw new com.dlz.db.exception.DbParameterException("批量插入不支持同时设置单条值或 ignore");
+        IdInfo id = PojoCache.getIdInfo(getBeanClass());
+        List<Field> fields = PojoCache.getBeanFields(getBeanClass()).stream()
+                .filter(field -> id == null || id.getType() != IdType.AUTO || field != id.getField())
                 .collect(Collectors.toList());
-        final DbOptions options = WrapperBuildUtil.batchInsertOptions(getPm());
-        final List<String> columns = fields.stream().map(PojoCache::getDbName).collect(Collectors.toList());
-
-        for (int start = 0; start < valueBeans.size(); start += batchSize) {
-            int end = Math.min(valueBeans.size(), start + batchSize);
-            final List<T> items = valueBeans.subList(start, end);
-            try {
-                if (generateId) {
-                    WrapperBuildUtil.fillAutoIds(dbName, idInfo, items);
-                }
-                List<Map<String, Object>> rows = new ArrayList<>(items.size());
-                for (T value : items) {
-                    Map<String, Object> row = new LinkedHashMap<>();
-                    for (Field field : fields) {
-                        Object item = FieldReflections.getValue(value, field);
-                        if (item != null) row.put(PojoCache.getDbName(field), item);
-                    }
-                    rows.add(row);
-                }
-                result.completed(start, WrapperBuildUtil.executeBatchInsert(dbName, beanClass, columns, rows, options));
-                if (result.hasFailure()) {
-                    break;
-                }
-            } catch (Exception cause) {
-                result.failed(start, cause);
-                break;
-            }
+        if (id != null && id.getType() != IdType.AUTO)
+            WrapperBuildUtil.fillAutoIds(getTableName(),id,valueBeans);
+        List<Map<String,Object>> rows = new ArrayList<>();
+        for (T bean : valueBeans) {
+            Map<String,Object> row = new LinkedHashMap<>();
+            for (Field field : fields) row.put(PojoCache.getDbName(field),FieldReflections.getValue(bean,field));
+            rows.add(row);
         }
-        return result.build();
+        return BatchWriteSupport.execute(getPm(),com.dlz.db.option.DbOperation.INSERT,
+                fields.stream().map(PojoCache::getDbName).collect(Collectors.toList()),rows,null,batchSize);
     }
 }

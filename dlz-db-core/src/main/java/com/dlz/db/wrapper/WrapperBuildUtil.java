@@ -4,8 +4,8 @@ import com.dlz.db.internal.sql.SqlText;
 import com.dlz.db.internal.enums.DbBuildEnum;
 import com.dlz.db.util.SqlUtil;
 import com.dlz.db.internal.para.ParaMap;
-import com.dlz.db.option.point.UpdateNullFieldPoint;
-import com.dlz.db.option.DbOption;
+import com.dlz.db.option.point.UpdateFieldPoint;
+import com.dlz.db.option.point.context.FieldSource;
 import com.dlz.db.exception.DbParameterException;
 import com.dlz.db.internal.items.JdbcItem;
 import com.dlz.db.core.anno.IdType;
@@ -165,12 +165,6 @@ public class WrapperBuildUtil {
             throw new DbParameterException("批量更新使用每条数据的完整字段，不支持同时设置 SET 值");
         }
         DbOptions effective = DBHolder.effectiveOptions(maker, DbOperation.UPDATE);
-        for (DbOption option : effective.asList()) {
-            if (!option.supports(DbOperation.UPDATE) || !(option instanceof WherePoint)
-                    || option instanceof UpdateNullFieldPoint) {
-                throw new DbParameterException("批量更新仅支持 WHERE 过滤选项，不支持：" + option.key());
-            }
-        }
         Condition condition = maker.where().clone();
         applyWherePoints(maker, condition, effective);
         ParaMap<?> params = new ParaMap<>();
@@ -213,7 +207,7 @@ public class WrapperBuildUtil {
         }
         // 应用桩点：逻辑删除/租户 等自动注入插入字段
         final String tableName = maker.getTableName();
-        applyInsertFieldPoints(tableName, maker.getEntityType(), insertValues, effective);
+        completeFields(maker, DbOperation.INSERT, maker.insertValues, insertValues, effective);
         for (Map.Entry<String, Object> entry : insertValues.entrySet()) {
             String paraName = entry.getKey();
             Object value = entry.getValue();
@@ -238,21 +232,58 @@ public class WrapperBuildUtil {
      * 应用 InsertFieldPoint 桩点：合并拦截器供给的默认 Option 与调用点 Option，
      * 将各桩点贡献的字段值并入插入字段（调用点已设置的同名字段优先）。
      */
-    static void applyInsertFieldPoints(String tableName, Class<?> entityType, Map<String, Object> insertValues, DbOptions effective) {
-        final List<InsertFieldPoint> points = effective.getPointBindings().merge(InsertFieldPoint.class);
-        if (points.isEmpty()) {
-            return;
-        }
-        final FieldContext context = new FieldContext(DbOperation.INSERT, tableName, entityType,
-                new ArrayList<>(insertValues.keySet()));
-        for (InsertFieldPoint point : points) {
-            FieldContribution contribution = point.contributeInsertFields(context);
-            for (FieldValue value : contribution.getWriteValues()) {
-                if (!insertValues.containsKey(value.getFieldName())) {
-                    insertValues.put(value.getFieldName(), value.getValue());
+    /** 原始输入不会被补值覆盖；只向本次局部待写入集合合并贡献。 */
+    static FieldContext completeFields(AParaTable<?> maker, DbOperation sqlOperation,
+                                        Map<String,Object> input, Map<String,Object> values, DbOptions options) {
+        Map<String,Object> original = new java.util.LinkedHashMap<>(input);
+        Map<String,FieldSource> inputSources = new java.util.LinkedHashMap<>();
+        original.forEach((name,value) -> inputSources.put(name,
+                options.getOperation() == DbOperation.DELETE ? FieldSource.INTERNAL
+                : maker.getBeanInputColumns().contains(name) ? FieldSource.BEAN : FieldSource.EXPLICIT));
+        Map<String,FieldSource> sources = new java.util.LinkedHashMap<>();
+        values.keySet().forEach(name -> sources.put(name,inputSources.get(name)));
+        Map<String,Object> replacements = new HashMap<>();
+        List<?> points = sqlOperation == DbOperation.INSERT
+                ? options.getPointBindings().merge(InsertFieldPoint.class)
+                : options.getPointBindings().merge(UpdateFieldPoint.class);
+        for (Object point : points) {
+            FieldContext context = fieldContext(maker,sqlOperation,options,original,values,inputSources,sources);
+            FieldContribution contribution = point instanceof InsertFieldPoint && sqlOperation == DbOperation.INSERT
+                    ? ((InsertFieldPoint) point).contributeInsertFields(context)
+                    : ((UpdateFieldPoint) point).contributeUpdateFields(context);
+            if (contribution == null) continue;
+            for (FieldValue field : contribution.getWriteValues()) {
+                if (field == null) throw new DbParameterException("字段贡献不能为空");
+                String name = DbConvertUtil.toDbName(field.getFieldName());
+                DbConvertUtil.validateDbName(name,"字段名");
+                if (!PojoCache.isColumnExists(maker.getTableName(),name))
+                    throw new DbParameterException("插件贡献字段不存在：" + maker.getTableName() + "." + name);
+                if (!field.isReplace() && (values.containsKey(name)
+                        || original.containsKey(name) && inputSources.get(name) != FieldSource.BEAN)) continue;
+                if (field.isReplace()) {
+                    if (replacements.containsKey(name) && !java.util.Objects.deepEquals(replacements.get(name),field.getValue()))
+                        throw new DbParameterException("插件覆盖字段存在冲突：" + name);
+                    replacements.put(name,field.getValue());
+                }
+                boolean ignored = maker instanceof TableInsert
+                        ? ((TableInsert) maker).ignoreContribution(name,field.getValue())
+                        : ((TableUpdate) maker).ignoreContribution(name,field.getValue());
+                if (!ignored) {
+                    values.put(name,field.getValue());
+                    sources.put(name,FieldSource.OPTION);
                 }
             }
         }
+        return fieldContext(maker,sqlOperation,options,original,values,inputSources,sources);
+    }
+
+    private static FieldContext fieldContext(AParaTable<?> maker, DbOperation sqlOperation, DbOptions options,
+                                             Map<String,Object> input, Map<String,Object> values,
+                                             Map<String,FieldSource> inputSources, Map<String,FieldSource> sources) {
+        java.util.Set<String> columns = maker instanceof AQuery ? ((AQuery<?>)maker).where().getColumns()
+                : java.util.Collections.emptySet();
+        return new FieldContext(options.getOperation(),sqlOperation,maker.getTableName(),maker.getEntityType(),
+                options,columns,input,values,inputSources,sources);
     }
 
     /**
@@ -269,6 +300,7 @@ public class WrapperBuildUtil {
         if (values.isEmpty()) {
             throw new SystemException("更新字段信息未设置");
         }
+        completeFields(maker, DbOperation.UPDATE, maker.updateSets, values, options);
         for (Map.Entry<String, Object> entry : values.entrySet()) {
             String paraName = entry.getKey();
             Object value = entry.getValue();
@@ -298,45 +330,6 @@ public class WrapperBuildUtil {
         return false;
     }
 
-
-    /** 批量 INSERT 只接入字段补充，固定列路径不接受单条空值策略。 */
-    static DbOptions batchInsertOptions(AParaTable<?> maker) {
-        DbOptions effective = DBHolder.effectiveOptions(maker, DbOperation.INSERT);
-        for (DbOption option : effective.asList()) {
-            if (!option.supports(DbOperation.INSERT) || !(option instanceof InsertFieldPoint)
-                    || option instanceof com.dlz.db.option.point.InsertNullFieldPoint) {
-                throw new DbParameterException("批量插入仅支持字段补充选项，不支持：" + option.key());
-            }
-        }
-        return effective;
-    }
-
-    /** 每个分批先补齐字段再组装同一列集合，不修改调用方对象。 */
-    static int[] executeBatchInsert(String table, Class<?> entityType, List<String> baseColumns,
-                                    List<Map<String, Object>> rows, DbOptions options) {
-        HashMap<String, Integer> metadata = PojoCache.getTableColumnsInfo(table);
-        HashMap<String, Integer> columns = new java.util.LinkedHashMap<>();
-        for (String column : baseColumns) columns.put(column, metadata.get(column));
-        for (Map<String, Object> row : rows) {
-            applyInsertFieldPoints(table, entityType, row, options);
-            for (String column : row.keySet()) {
-                if (!metadata.containsKey(column)) {
-                    throw new DbParameterException("批量插入字段不存在：" + table + "." + column);
-                }
-                columns.putIfAbsent(column, metadata.get(column));
-            }
-        }
-        List<Object[]> params = new ArrayList<>(rows.size());
-        for (Map<String, Object> row : rows) {
-            Object[] values = new Object[columns.size()];
-            int index = 0;
-            for (Map.Entry<String, Integer> column : columns.entrySet()) {
-                values[index++] = TableColumnMapper.cover(column.getValue(), row.get(column.getKey()));
-            }
-            params.add(values);
-        }
-        return DBHolder.getSqlExecutor().batch(buildInsertSql(table, columns), params);
-    }
 
     public static String buildInsertSql(String dbName, List<Field> fields) {
         DbConvertUtil.validateDbName(dbName, "表名");
