@@ -105,6 +105,12 @@ public class DBHolder {
                 AParaTable<?> maker = para instanceof AParaTable ? (AParaTable<?>) para : null;
                 DbOptions options = maker == null ? query.getDbOptions()
                         : DbPlugin.effectiveOptions(DbOperation.SELECT, maker.getTableName(), query.getDbOptions());
+                if (maker == null) {
+                    for (DbOption option : options.asList()) {
+                        if (!(option instanceof ConvertOption))
+                            throw new com.dlz.db.exception.DbParameterException("原生及预设 SQL 查询只支持结果列名转换 Option");
+                    }
+                }
                 OPTION_EXECUTION.set(new OptionExecution(maker, options));
                 ConvertOption convert = options.get(ConvertOption.class);
                 if (convert == null) SqlRunThreadHolder.removeConvertorToFieldName();
