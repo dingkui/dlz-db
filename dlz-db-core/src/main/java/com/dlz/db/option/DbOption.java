@@ -13,7 +13,10 @@ public interface DbOption extends Serializable {
         return getClass().getName();
     }
 
-    /** 当前 Option 是否适用于指定操作。 */
+    /**
+     * 当前 Option 是否参与指定操作的处理；不参与时，默认注册表会筛除该项。
+     * 参与不代表操作一定获准执行，桩点仍可按表、字段和本次规则拒绝操作。
+     */
     default boolean supports(DbOperation operation) {
         return true;
     }

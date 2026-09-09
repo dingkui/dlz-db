@@ -87,6 +87,11 @@ public final class DbOptions implements Serializable {
         return pointBindings;
     }
 
+    /**
+     * 是否包含与参数相等的选项：先按 key 定位，再调用 equals。
+     * 同 key 的不同模式不视为相同；自定义 Option 未覆写 equals 时按对象身份判断。
+     * 按类型查找选项请使用 get(Class)。
+     */
     public boolean has(DbOption option) {
         if (option == null) {
             return false;
