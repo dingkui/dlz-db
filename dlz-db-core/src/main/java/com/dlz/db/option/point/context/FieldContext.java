@@ -25,7 +25,15 @@ public final class FieldContext extends CrudContext {
                         DbOptions options, Set<String> whereColumns, Map<String,Object> inputValues,
                         Map<String,Object> writeValues, Map<String,FieldSource> inputSources,
                         Map<String,FieldSource> writeSources) {
-        super(operation,tableName,entityType,options,whereColumns);
+        this(operation,sqlOperation,tableName,entityType,options,whereColumns,inputValues,writeValues,
+                inputSources,writeSources,Collections.emptySet());
+    }
+
+    public FieldContext(DbOperation operation, DbOperation sqlOperation, String tableName, Class<?> entityType,
+                        DbOptions options, Set<String> whereColumns, Map<String,Object> inputValues,
+                        Map<String,Object> writeValues, Map<String,FieldSource> inputSources,
+                        Map<String,FieldSource> writeSources, Set<String> equalityColumns) {
+        super(operation,tableName,entityType,options,whereColumns,inputValues,equalityColumns);
         this.sqlOperation = sqlOperation;
         this.inputValues = readonly(inputValues);
         this.writeValues = readonly(writeValues);

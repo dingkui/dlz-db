@@ -155,7 +155,8 @@ public class WrapperBuildUtil {
             return;
         }
         final CrudContext context = new CrudContext(operation, maker.getTableName(), maker.getEntityType(), effective,
-                condition.getColumns());
+                condition.getColumns(), maker instanceof TableUpdate ? ((TableUpdate)maker).updateSets : null,
+                condition.getEqualityColumns());
         for (WherePoint point : points) {
             SqlFragment fragment = point.contributeWhere(context);
             if (fragment != null) {
@@ -296,7 +297,8 @@ public class WrapperBuildUtil {
         java.util.Set<String> columns = maker instanceof AQuery ? ((AQuery<?>)maker).where().getColumns()
                 : java.util.Collections.emptySet();
         return new FieldContext(options.getOperation(),sqlOperation,maker.getTableName(),maker.getEntityType(),
-                options,columns,input,values,inputSources,sources);
+                options,columns,input,values,inputSources,sources,
+                maker instanceof AQuery ? ((AQuery<?>)maker).where().getEqualityColumns() : java.util.Collections.emptySet());
     }
 
     /**

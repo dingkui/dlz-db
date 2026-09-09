@@ -18,6 +18,21 @@ public class Condition implements ICondAndOr<Condition>, ICondAddByKey<Condition
     List<Condition> children = new ArrayList<>();
     private DbBuildEnum builder;
     private final String tableName;
+    private String equalityColumn;
+
+    /** 仅由结构化等值条件记录；不根据 SQL 文本推断唯一定位。 */
+    public Condition equalityColumn(String column) { this.equalityColumn=column; return this; }
+
+    public java.util.Set<String> getEqualityColumns() {
+        java.util.Set<String> columns=new java.util.HashSet<>();
+        if (equalityColumn!=null) columns.add(equalityColumn);
+        if (builder==DbBuildEnum.where || builder==DbBuildEnum.muAnd || builder==DbBuildEnum.ands) {
+            // 旧内部 OR 前缀会改变同层连接关系，保守地不认定这一层的等值约束。
+            if (children.stream().anyMatch(child->child.builder==DbBuildEnum.ors)) return java.util.Collections.emptySet();
+            for (Condition child:children) columns.addAll(child.getEqualityColumns());
+        }
+        return columns;
+    }
 
     public Condition(DbBuildEnum builder, String tableName) {
         this(tableName);
@@ -65,6 +80,7 @@ public class Condition implements ICondAndOr<Condition>, ICondAddByKey<Condition
     public Condition clone() {
         Condition condition = new Condition(tableName);
         condition.builder = builder;
+        condition.equalityColumn = equalityColumn;
         condition.paras.putAll(paras);
         if (scopedParas != null) {
             condition.scopedParas = new JSONMap();

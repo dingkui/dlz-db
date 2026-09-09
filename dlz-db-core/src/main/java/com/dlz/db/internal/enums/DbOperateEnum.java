@@ -54,6 +54,7 @@ public enum DbOperateEnum {
         Condition condition = new Condition(tableName);
         condition.addPara(key, tableName==null?value:DbConvertUtil.getVal4Db(tableName, dbn, value));
         condition.setRunSql(mkSql(dbn, key));
+        if (this==eq && value!=null) condition.equalityColumn(DbConvertUtil.toDbName(dbn));
         return condition;
     }
 
