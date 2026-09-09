@@ -71,12 +71,10 @@ public class SchemaSqlite implements com.dlz.db.dialect.SchemaDialect {
         List<ResultMap> maps = DBHolder.getSqlExecutor().getList(sql);
         List<String> primaryKeys = new ArrayList<>();
 
-        for (ResultMap map : maps) {
-            int pk = ValUtil.toInt(map.get("pk"), 0);
-            if (pk == 1) {
-                primaryKeys.add(ValUtil.toStr(map.get("name"), ""));
-            }
-        }
+        // pk 是主键中的序号，不是布尔标记；按序号保留全部复合主键列。
+        maps.stream().filter(map -> ValUtil.toInt(map.get("pk"),0)>0)
+                .sorted(java.util.Comparator.comparingInt(map -> ValUtil.toInt(map.get("pk"),0)))
+                .forEach(map -> primaryKeys.add(ValUtil.toStr(map.get("name"),"")));
 
         // 获取字段信息（PRAGMA table_info 含 notnull/dflt_value/pk）
         sql = "PRAGMA TABLE_INFO(`" + tableName + "`)";
