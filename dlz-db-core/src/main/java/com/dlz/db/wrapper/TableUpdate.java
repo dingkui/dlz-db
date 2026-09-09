@@ -17,7 +17,7 @@ import com.dlz.kit.fn.DlzFn2;
 import com.dlz.kit.json.JSONMap;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -30,7 +30,7 @@ import java.util.Map;
 @Slf4j
 public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
     private static final long serialVersionUID = 8374167270612933157L;
-    final Map<String, Object> updateSets = new HashMap<>();
+    final Map<String, Object> updateSets = new LinkedHashMap<>();
 
     private DlzFn2<String, Object,Boolean> ignore;
     public TableUpdate(String tableName) {
@@ -70,7 +70,7 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
         boolean includeNull = point != null && point.chooseUpdateNullFields(
                 new CrudContext(DbOperation.UPDATE,
                         getTableName(), getEntityType(), options)) == NullFieldMode.INCLUDE;
-        Map<String, Object> values = new HashMap<>();
+        Map<String, Object> values = new LinkedHashMap<>();
         List<String> primaryKeys = updateSets.isEmpty() || ignore != null
                 ? null : getTableInfo().getPrimaryKeys();
         com.dlz.db.internal.bean.IdInfo idInfo = updateSets.isEmpty() || ignore != null || getEntityType() == null

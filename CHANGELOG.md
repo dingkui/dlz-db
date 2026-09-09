@@ -18,6 +18,12 @@
 
 ### 调整
 
+- 修复 Option 普通条件列大小写比较不一致导致逻辑删除重复过滤、乐观锁误拒绝大写主键的问题；生成 SQL 的标识符保持原命名策略。
+- 内置 CRUD 常量 Option 反序列化后恢复单例身份，沿用原序列化版本号；业务插件和任意 Wrapper 不因此获得序列化承诺。
+- 明确 supports 的参与语义、has 的相等判断、NULL 删除标记与注册表共享范围。默认项优先级、删除保护及 sql: 表达式能力保持原约定。
+- 默认 Option 合并内部移除无效 tableName 参数，旧三参数入口保留并标记废弃。
+- 单条 SET 按字段首次加入的顺序生成 SQL，同列重复赋值只覆盖值；Table、Pojo 预览与恢复均保留该顺序。依赖赋值次序的表达式应按生成顺序核对，表达式执行语义仍由数据库决定。
+
 - Wrapper API 统一使用 `selectWrapper`、`insertWrapper`、`updateWrapper` 和 `deleteWrapper` 命名。
 - `DB.pojo` 与 `DB.table` 的直接 CRUD 立即执行；Wrapper 写操作继续以 `.execute()` 终止。
 - 发行库模块保持 Java 8 兼容，包含 Spring Boot 3 Demo 的完整聚合构建使用 JDK 17 或更高版本。

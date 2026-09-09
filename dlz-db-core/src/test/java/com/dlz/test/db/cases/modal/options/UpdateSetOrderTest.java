@@ -202,4 +202,43 @@ class UpdateSetOrderTest extends BaseDBTest {
         insert.execute();
         assertNull(label(4));
     }
+
+    @Test
+    void tableSqlKeepsInputOrderWhenValuesAreOverwritten() {
+        java.util.Map<String,Object> values = new java.util.LinkedHashMap<>();
+        values.put("label","first");
+        values.put("memo","changed");
+        TableUpdate update = DB.table.updateWrapper(TABLE).set(values).set("label","final").eq("id",1);
+        com.dlz.db.internal.items.JdbcItem first = update.jdbcSql();
+        assertTrue(first.sql.indexOf("label=") < first.sql.indexOf("memo="), first.sql);
+        com.dlz.db.internal.items.JdbcItem second = update.jdbcSql();
+        assertEquals(first.sql,second.sql);
+        assertArrayEquals(first.paras,second.paras);
+        assertEquals(1,update.execute());
+        assertEquals("final",label(1));
+    }
+
+    @Test
+    void pojoExplicitSetOrderSurvivesPreviewAndRestore() {
+        PojoUpdate<Row> update = DB.pojo.updateWrapper(Row.class)
+                .set("label","first").set("memo","changed").set("label","changed").eq("id",1);
+        com.dlz.db.internal.items.JdbcItem first = update.jdbcSql();
+        assertTrue(first.sql.indexOf("label=") < first.sql.indexOf("memo="), first.sql);
+        com.dlz.db.internal.items.JdbcItem second = update.jdbcSql();
+        assertEquals(first.sql,second.sql);
+        assertArrayEquals(first.paras,second.paras);
+        assertEquals(1,update.execute());
+        assertEquals("changed",label(1));
+    }
+
+    @Test
+    void sqlExpressionKeepsItsRequestedAssignmentPosition() {
+        TableUpdate update = DB.table.updateWrapper(TABLE)
+                .set("label","sql:memo").set("memo","changed").eq("id",1);
+        com.dlz.db.internal.items.JdbcItem sql = update.jdbcSql();
+        assertTrue(sql.sql.indexOf("label=memo") >= 0,sql.sql);
+        assertTrue(sql.sql.indexOf("label=memo") < sql.sql.indexOf("memo=?"),sql.sql);
+        assertEquals(1,update.execute());
+        assertEquals("old",label(1));
+    }
 }

@@ -1,6 +1,6 @@
 package com.dlz.db.wrapper;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import com.dlz.db.internal.items.JdbcItem;
 
@@ -41,7 +41,7 @@ public class PojoUpdate<T> extends APojoQuery<PojoUpdate<T>, T, TableUpdate> imp
 
     /** 保留显式 SET/WHERE，Bean 产生的字段和条件只用于当前 SQL。 */
     @Override public JdbcItem jdbcSql() {
-        Map<String, Object> explicit = new HashMap<>(getPm().updateSets);
+        Map<String, Object> explicit = new LinkedHashMap<>(getPm().updateSets);
         java.util.Set<String> previousSources = getPm().getBeanInputColumns();
         com.dlz.db.internal.condition.Condition where = getPm().where();
         try {
@@ -136,7 +136,7 @@ public class PojoUpdate<T> extends APojoQuery<PojoUpdate<T>, T, TableUpdate> imp
         List<Field> fields = PojoCache.getBeanFields(getBeanClass());
         List<Map<String,Object>> rows = new java.util.ArrayList<>();
         for (T bean : valueBeans) {
-            Map<String,Object> row = new java.util.LinkedHashMap<>();
+            Map<String,Object> row = new LinkedHashMap<>();
             for (Field field : fields) row.put(PojoCache.getDbName(field),FieldReflections.getValue(bean,field));
             rows.add(row);
         }
