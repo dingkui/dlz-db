@@ -194,6 +194,28 @@ public class DBHolder {
         finally { restoreOptions(previous); }
     }
 
+    /** 构建阶段保存最终写入快照，结果桩点读取同一快照。 */
+    public static void recordWrite(com.dlz.db.option.point.context.FieldContext context) {
+        OptionExecution execution = OPTION_EXECUTION.get();
+        if (execution != null) execution.values.setWrite(context);
+    }
+
+    public static void afterRows(Object executor, int rows) { afterExecution(executor,(long)rows,null,null); }
+    public static void afterGeneratedKey(Object executor, Long key) { afterExecution(executor,null,key,null); }
+    public static void afterBatch(Object executor, com.dlz.db.model.BatchResult result) { afterExecution(executor,null,null,result); }
+
+    private static void afterExecution(Object executor, Long rows, Long key, com.dlz.db.model.BatchResult batch) {
+        OptionExecution execution = OPTION_EXECUTION.get();
+        if (execution == null || execution.maker == null || execution.maker != tableMaker(executor)) return;
+        com.dlz.db.option.point.context.FieldContext write = batch == null ? execution.values.getWrite() : null;
+        DbOperation sqlOperation = write == null ? execution.options.getOperation() : write.getSqlOperation();
+        com.dlz.db.option.point.context.ExecutionContext context = new com.dlz.db.option.point.context.ExecutionContext(
+                execution.options.getOperation(),sqlOperation,execution.maker.getTableName(),execution.maker.getEntityType(),
+                execution.options,write,rows,key,batch);
+        for (com.dlz.db.option.point.AfterExecutionPoint point : execution.options.getPointBindings()
+                .chain(com.dlz.db.option.point.AfterExecutionPoint.class)) point.afterExecution(context);
+    }
+
     private static void restoreOptions(OptionExecution previous) {
         if (previous == null) OPTION_EXECUTION.remove(); else OPTION_EXECUTION.set(previous);
     }

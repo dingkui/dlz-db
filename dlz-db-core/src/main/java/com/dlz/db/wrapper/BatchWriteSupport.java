@@ -36,7 +36,7 @@ final class BatchWriteSupport {
         for (DbOption option : options.asList()) {
             boolean supported = operation == DbOperation.INSERT ? option instanceof InsertFieldPoint
                     : option instanceof WherePoint || option instanceof UpdateFieldPoint;
-            supported = supported || option instanceof WriteValidationPoint;
+            supported = supported || option instanceof WriteValidationPoint || option instanceof AfterExecutionPoint;
             if (!supported || option instanceof InsertNullFieldPoint || option instanceof UpdateNullFieldPoint)
                 throw new DbParameterException("固定列批处理不支持此选项：" + option.key());
         }
@@ -101,6 +101,8 @@ final class BatchWriteSupport {
                 break;
             }
         }
-        return result.build();
+        BatchResult completed = result.build();
+        DBHolder.afterBatch(maker,completed);
+        return completed;
     }
 }

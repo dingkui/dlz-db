@@ -25,7 +25,11 @@ public interface IDbExecuteService extends IDbBaseService{
           * @throws Exception
      */
     default Long insertWithAutoKey(IExecutorInsert paraMap) {
-        return doDb(paraMap, jdbcSql -> getSqlExecutor().updateForId(jdbcSql.sql, jdbcSql.paras));
+        return doDb(paraMap, jdbcSql -> {
+            Long key = getSqlExecutor().updateForId(jdbcSql.sql,jdbcSql.paras);
+            com.dlz.db.internal.holder.DBHolder.afterGeneratedKey(paraMap,key);
+            return key;
+        });
     }
 
     /**
@@ -45,7 +49,11 @@ public interface IDbExecuteService extends IDbBaseService{
             if(idField != null){
                 WrapperBuildUtil.fillAutoId(tableName, idField, bean);
                 if(idField.getType() == IdType.AUTO){
-                    final Long newid = doDb(paraMap, jdbcSql -> getSqlExecutor().updateForId(jdbcSql.sql, jdbcSql.paras));
+                    final Long newid = doDb(paraMap, jdbcSql -> {
+                        Long key = getSqlExecutor().updateForId(jdbcSql.sql,jdbcSql.paras);
+                        com.dlz.db.internal.holder.DBHolder.afterGeneratedKey(paraMap,key);
+                        return key;
+                    });
                     if(newid != null){
                         idField.setId(bean, newid);
                     }
@@ -53,6 +61,10 @@ public interface IDbExecuteService extends IDbBaseService{
                 }
             }
         }
-        return doDb(paraMap, jdbcSql -> getSqlExecutor().update(jdbcSql.sql, jdbcSql.paras));
+        return doDb(paraMap, jdbcSql -> {
+            int rows = getSqlExecutor().update(jdbcSql.sql,jdbcSql.paras);
+            com.dlz.db.internal.holder.DBHolder.afterRows(paraMap,rows);
+            return rows;
+        });
     }
 }

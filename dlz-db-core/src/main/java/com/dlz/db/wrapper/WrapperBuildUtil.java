@@ -286,6 +286,7 @@ public class WrapperBuildUtil {
     static void validateFields(FieldContext context) {
         for (WriteValidationPoint point : context.getOptions().getPointBindings().chain(WriteValidationPoint.class))
             point.validateWrite(context);
+        DBHolder.recordWrite(context);
     }
 
     private static FieldContext fieldContext(AParaTable<?> maker, DbOperation sqlOperation, DbOptions options,

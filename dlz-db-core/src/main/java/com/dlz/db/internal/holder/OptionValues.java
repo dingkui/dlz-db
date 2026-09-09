@@ -9,6 +9,9 @@ public final class OptionValues {
     private final Map<Object, Object> values = new IdentityHashMap<>();
     private final Map<Object, Boolean> loading = new IdentityHashMap<>();
     private final boolean batch;
+    private com.dlz.db.option.point.context.FieldContext write;
+    public void setWrite(com.dlz.db.option.point.context.FieldContext write) { this.write=write; }
+    public com.dlz.db.option.point.context.FieldContext getWrite() { return write; }
 
     public OptionValues(boolean batch) { this.batch = batch; }
     public boolean isBatch() { return batch; }

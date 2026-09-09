@@ -24,6 +24,8 @@ public final class StandardOptionPoints {
         builder.register(UpdateNullFieldPoint.class, OptionPointMode.SINGLE, DbOperation.UPDATE);
         builder.register(UpdateFieldPoint.class, OptionPointMode.MERGE, DbOperation.UPDATE, DbOperation.DELETE);
 
+        builder.register(AfterExecutionPoint.class, OptionPointMode.CHAIN,
+                DbOperation.INSERT, DbOperation.UPDATE, DbOperation.DELETE);
         builder.register(WriteValidationPoint.class, OptionPointMode.CHAIN,
                 DbOperation.INSERT, DbOperation.UPDATE, DbOperation.DELETE);
         builder.register(DeleteModePoint.class, OptionPointMode.SINGLE, DbOperation.DELETE);
