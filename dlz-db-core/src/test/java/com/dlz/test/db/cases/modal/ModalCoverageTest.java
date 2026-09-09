@@ -83,7 +83,7 @@ class ModalCoverageTest extends BaseDBTest {
         assertSame(config, config.sql("key.coverage2", "SELECT 2"));
         assertSame(config, config.logicDeleteField("deleted"));
         assertSame(config, config.columnNameConvertor(String::toUpperCase));
-        assertThrows(DbParameterException.class, () -> config.plugin(null));
+        assertThrows(DbParameterException.class, () -> config.plugin((SqlBuildInterceptor) null));
         assertThrows(DbParameterException.class, () -> config.registerDialect(null));
         assertThrows(DbParameterException.class, () -> config.sql("", "SELECT 1"));
         assertThrows(DbParameterException.class, () -> config.sql("key", ""));

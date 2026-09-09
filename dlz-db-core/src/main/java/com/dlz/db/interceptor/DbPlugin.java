@@ -25,6 +25,18 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 @Slf4j
 public class DbPlugin {
+    private static final com.dlz.db.internal.holder.DefaultOptionRegistry defaults =
+            new com.dlz.db.internal.holder.DefaultOptionRegistry();
+
+    /** 新插件只在注册时供给默认选项。旧动态入口将在执行上下文迁移后移除。 */
+    public static void register(com.dlz.db.plugin.DbOptionPlugin plugin) {
+        defaults.register(plugin);
+    }
+
+    public static void freezeDefaultOptions() {
+        defaults.freeze();
+    }
+
 
     /**
      * 已注册的 SQL 构建拦截器列表。
@@ -81,7 +93,7 @@ public class DbPlugin {
      * @return 合并后的 Option 集合
      */
     public static DbOptions effectiveOptions(DbOperation operation, String tableName, DbOptions userOptions) {
-        final DbOptions base = userOptions == null ? DbOptions.EMPTY : userOptions;
+        final DbOptions base = defaults.effectiveOptions(operation, userOptions);
         if (interceptors.isEmpty()) {
             return base;
         }

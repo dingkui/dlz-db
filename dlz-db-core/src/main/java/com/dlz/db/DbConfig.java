@@ -24,6 +24,14 @@ public final class DbConfig {
     private Supplier<ISqlExecutor> sqlExecutorMaker;
     private Function<DataSource, ITxExecutor> txExecutorMaker;
 
+    /** 注册期提供默认 Option，必须在数据库初始化之前调用。 */
+    public synchronized DbConfig plugin(com.dlz.db.plugin.DbOptionPlugin plugin) {
+        ensureMutable();
+        require(plugin);
+        DbPlugin.register(plugin);
+        return this;
+    }
+
     public synchronized DbConfig plugin(SqlBuildInterceptor plugin) {
         ensureMutable();
         require(plugin);

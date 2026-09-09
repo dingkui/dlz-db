@@ -61,6 +61,24 @@ public final class DbOptions implements Serializable {
         return new DbOptions(operation, Collections.unmodifiableMap(resolved));
     }
 
+    /** 合并已经按操作筛选的默认值与调用点选项，同 key 调用点优先。 */
+    public static DbOptions merge(DbOperation operation, DbOptions defaults, DbOptions userOptions) {
+        if (operation == null) throw new DbParameterException("操作类型不能为空");
+        if (userOptions == null || userOptions.isEmpty()) {
+            return defaults != null && defaults.getOperation() == operation ? defaults : resolve(operation);
+        }
+        if (defaults == null || defaults.isEmpty()) {
+            return userOptions.getOperation() == operation ? userOptions
+                    : resolve(operation, userOptions.asList().toArray(new DbOption[0]));
+        }
+        Map<String, DbOption> merged = new LinkedHashMap<>();
+        for (DbOption option : defaults.asList()) {
+            if (option.supports(operation)) merged.put(option.key(), option);
+        }
+        for (DbOption option : userOptions.asList()) merged.put(option.key(), option);
+        return resolve(operation, merged.values().toArray(new DbOption[0]));
+    }
+
     public DbOperation getOperation() {
         return operation;
     }

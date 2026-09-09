@@ -49,17 +49,19 @@ public class DBHolder {
     }
 
 
-    public static DlzDbAdapter init(DlzDbProperties sqlConfig,
+    public static synchronized DlzDbAdapter init(DlzDbProperties sqlConfig,
                                     Supplier<DataSource> dataSourceMaker,
                                     Supplier<ISqlExecutor> sqlExecutorMaker,
                                     Function<DataSource, ITxExecutor> txExecutorMaker) {
         if(dbAdapter==null){
-            dbAdapter = new DlzDbAdapter(sqlConfig, dataSourceMaker, sqlExecutorMaker, txExecutorMaker);
+            DlzDbAdapter candidate = new DlzDbAdapter(sqlConfig, dataSourceMaker, sqlExecutorMaker, txExecutorMaker);
             // 自动注册逻辑删除插件（根据配置判断是否启用）
             String logicDeleteField = sqlConfig.getLogicDeleteField();
             if (logicDeleteField != null && !logicDeleteField.isEmpty()) {
                 DbPlugin.registerInterceptor(new LogicDeleteInterceptor(logicDeleteField));
             }
+            DbPlugin.freezeDefaultOptions();
+            dbAdapter = candidate;
         }
         return dbAdapter;
     }
