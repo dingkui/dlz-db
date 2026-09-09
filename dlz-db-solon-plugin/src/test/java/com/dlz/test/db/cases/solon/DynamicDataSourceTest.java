@@ -3,6 +3,9 @@ package com.dlz.test.db.cases.solon;
 import com.dlz.db.DB;
 import com.dlz.db.solon.DynamicDataSource;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
+import com.dlz.test.db.config.BaseDBTest;
 
 import javax.sql.DataSource;
 import java.io.PrintWriter;
@@ -12,7 +15,11 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class DynamicDataSourceTest {
+class DynamicDataSourceTest extends BaseDBTest {
+    private DataSource previous;
+    @BeforeEach void saveDataSource() { previous=DB.ds.getDataSource(); }
+    /** 模拟连接只属于本测试，不能影响后续真实数据库和事务测试。 */
+    @AfterEach void restoreDataSource() { DB.ds.setDefaultDataSource(previous); }
     @Test
     void delegatesEveryDataSourceOperationToDefaultAndCurrentDataSource() throws Exception {
         AtomicReference<String> calls = new AtomicReference<>();

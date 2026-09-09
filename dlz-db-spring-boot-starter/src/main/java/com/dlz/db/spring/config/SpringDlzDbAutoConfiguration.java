@@ -1,6 +1,9 @@
 package com.dlz.db.spring.config;
 
 import com.dlz.db.core.DlzDbAdapter;
+import com.dlz.db.plugin.DbOptionPlugin;
+import com.dlz.db.interceptor.DbPlugin;
+import org.springframework.beans.factory.ObjectProvider;
 import com.dlz.db.core.DlzDbProperties;
 import com.dlz.db.internal.holder.DBHolder;
 import com.dlz.db.spring.SpringSqlExecutorAdapter;
@@ -51,7 +54,9 @@ public class SpringDlzDbAutoConfiguration {
 
     @Bean(name = "initDbAdapter")
     @ConditionalOnMissingBean(name = "initDbAdapter")
-    public DlzDbAdapter initDbAdapter(DlzDbProperties properties) {
+    public DlzDbAdapter initDbAdapter(DlzDbProperties properties, ObjectProvider<DbOptionPlugin> plugins) {
+        // 先收集用户插件，配置内置项随后注册；初始化完成后统一冻结。
+        plugins.orderedStream().forEach(DbPlugin::register);
         return DBHolder.init(properties,
                 () -> SpringHolder.getBean(DataSource.class),
                 () -> new SpringSqlExecutorAdapter(SpringHolder.getBean(JdbcTemplate.class)),
