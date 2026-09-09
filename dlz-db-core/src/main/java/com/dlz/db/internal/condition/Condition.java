@@ -25,7 +25,7 @@ public class Condition implements ICondAndOr<Condition>, ICondAddByKey<Condition
 
     public java.util.Set<String> getEqualityColumns() {
         java.util.Set<String> columns=new java.util.HashSet<>();
-        if (equalityColumn!=null) columns.add(equalityColumn);
+        if (equalityColumn!=null) columns.add(comparisonColumn(equalityColumn));
         if (builder==DbBuildEnum.where || builder==DbBuildEnum.muAnd || builder==DbBuildEnum.ands) {
             // 旧内部 OR 前缀会改变同层连接关系，保守地不认定这一层的等值约束。
             if (children.stream().anyMatch(child->child.builder==DbBuildEnum.ors)) return java.util.Collections.emptySet();
@@ -144,14 +144,22 @@ public class Condition implements ICondAndOr<Condition>, ICondAddByKey<Condition
         return children.stream().anyMatch(item -> item.runSql.startsWith(column + " "));
     }
 
-    /** 顶层条件中已声明的列名集合（供桩点避免重复注入）。 */
+    private static final java.util.regex.Pattern ORDINARY_COLUMN =
+            java.util.regex.Pattern.compile("[a-zA-Z0-9_.]+");
+
+    /** 只归一化普通列名的比较形式；带引号的标识符和实际 SQL 保持原样。 */
+    private static String comparisonColumn(String column) {
+        return ORDINARY_COLUMN.matcher(column).matches() ? column.toLowerCase(java.util.Locale.ROOT) : column;
+    }
+
+    /** 顶层条件列的比较名；普通列名使用小写，供桩点避免重复注入。 */
     public java.util.Set<String> getColumns() {
         java.util.Set<String> columns = new java.util.HashSet<>();
         for (Condition child : children) {
             if (child.runSql != null) {
                 int spaceIndex = child.runSql.indexOf(' ');
                 if (spaceIndex > 0) {
-                    columns.add(child.runSql.substring(0, spaceIndex));
+                    columns.add(comparisonColumn(child.runSql.substring(0, spaceIndex)));
                 }
             }
         }

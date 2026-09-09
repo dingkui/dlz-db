@@ -49,9 +49,9 @@ public class CrudContext extends OperationContext {
     public DbOptions getOptions() { return options; }
     /** 写入构建前的输入；查询和无输入上下文返回空 Map。 */
     public Map<String,Object> getInputValues() { return inputValues; }
-    /** 条件树确认始终成立的非 NULL 等值列；不推断原生 SQL 或 OR 分支。 */
+    /** 条件树确认始终成立的非 NULL 等值列；普通列名为小写，不推断原生 SQL 或 OR 分支。 */
     public Set<String> getEqualityColumns() { return equalityColumns; }
 
-    /** 调用方已在 WHERE 中声明的顶层条件列名（用于桩点避免重复注入）。 */
+    /** 调用方已在 WHERE 中声明的顶层条件列比较名；普通列名为小写，用于避免重复注入。 */
     public Set<String> getWhereColumns() { return whereColumns; }
 }

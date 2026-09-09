@@ -47,7 +47,7 @@ public class LogicDeleteOption implements DbOption, WherePoint, InsertFieldPoint
         if (deleted != null && deleted.chooseDeletedData(context)==DeletedDataMode.INCLUDE) return null;
         DeleteModePoint mode=context.getOptions().getPointBindings().single(DeleteModePoint.class);
         if (mode != null && mode.chooseDeleteMode(context)==DeleteMode.PHYSICAL) return null;
-        if (context.getWhereColumns().contains(rule.getColumn())) return null;
+        if (context.getWhereColumns().contains(rule.getColumn().toLowerCase(Locale.ROOT))) return null;
         if (rule.getNormalValue()==null) return SqlFragment.trusted(rule.getColumn()+" IS NULL");
         return SqlFragment.of(rule.getColumn()+" = #{logicDeleteValue}",new JSONMap().set("logicDeleteValue",
                 DbConvertUtil.getVal4Db(context.getTableName(),rule.getColumn(),rule.getNormalValue())));
