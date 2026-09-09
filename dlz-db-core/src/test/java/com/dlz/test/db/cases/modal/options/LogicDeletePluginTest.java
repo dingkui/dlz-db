@@ -96,6 +96,12 @@ class LogicDeletePluginTest extends BaseDBTest {
         assertEquals("active",state(2));
         assertNull(row.state);
     }
+    @Test void explicitNullInTableBatchIsNotRestoredByDefaultFilling() {
+        DefaultPlugins.register(plugin());
+        JSONMap row=new JSONMap().set("id",1).set("label","changed").set("state",null);
+        DB.table.updateWrapper(TABLE).batch(Collections.singletonList(row)).throwIfFailed();
+        assertNull(state(1));assertTrue(row.containsKey("state"));assertNull(row.get("state"));
+    }
     @Test void laterPluginCannotReplaceTheDecidedDeleteMarker() {
         DefaultPlugins.register(plugin());
         assertThrows(RuntimeException.class,()->DB.table.deleteWrapper(TABLE).eq("id",1)

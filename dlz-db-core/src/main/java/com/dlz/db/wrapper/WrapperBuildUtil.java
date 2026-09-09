@@ -126,7 +126,7 @@ public class WrapperBuildUtil {
 
     /**
      * 生成查询条件sql
-     * <p>先应用拦截器供给的默认 Option 中实现的 {@link WherePoint} 桩点，
+     * <p>先应用注册的默认 Option 中实现的 {@link WherePoint} 桩点，
      * 再生成最终 WHERE 子句。
      */
     public static void buildWhere(AQuery maker) {
@@ -145,7 +145,7 @@ public class WrapperBuildUtil {
     }
 
     /**
-     * 应用 WherePoint 桩点：合并拦截器供给的默认 Option 与调用点 Option，
+     * 应用 WherePoint 桩点：合并注册的默认 Option 与调用点 Option，
      * 将各桩点返回的 SQL 片段并入 WHERE 条件树。
      */
     private static void applyWherePoints(AQuery maker, Condition condition, DbOptions effective) {
@@ -197,7 +197,7 @@ public class WrapperBuildUtil {
 
     /**
      * 生成掺入sql
-     * <p>先应用拦截器供给的默认 Option 中实现的 {@link InsertFieldPoint} 桩点，
+     * <p>先应用注册的默认 Option 中实现的 {@link InsertFieldPoint} 桩点，
      * 再生成最终 INSERT 语句。
      */
     public static void buildInsertSql(TableInsert maker) {
@@ -235,7 +235,7 @@ public class WrapperBuildUtil {
     }
 
     /**
-     * 应用 InsertFieldPoint 桩点：合并拦截器供给的默认 Option 与调用点 Option，
+     * 应用 InsertFieldPoint 桩点：合并注册的默认 Option 与调用点 Option，
      * 将各桩点贡献的字段值并入插入字段（调用点已设置的同名字段优先）。
      */
     /** 原始输入不会被补值覆盖；只向本次局部待写入集合合并贡献。 */

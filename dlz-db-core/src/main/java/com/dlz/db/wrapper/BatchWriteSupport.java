@@ -62,7 +62,13 @@ final class BatchWriteSupport {
                 if (idColumn != null) values.remove(idColumn);
                 if (maker.getEntityType() != null) values.values().removeIf(Objects::isNull);
                 if (values.isEmpty()) throw new DbParameterException("批量写入业务字段未设置");
-                snapshots.add(WrapperBuildUtil.completeFields(maker,operation,input,values,options));
+                FieldContext snapshot=WrapperBuildUtil.completeFields(maker,operation,input,values,options);
+                for (Map.Entry<String,Object> field:values.entrySet()) {
+                    if (snapshot.getWriteSources().get(field.getKey())==FieldSource.OPTION
+                            && field.getValue() instanceof String && ((String)field.getValue()).startsWith("sql:"))
+                        throw new DbParameterException("批量字段贡献只支持绑定值，不支持 SQL 表达式："+field.getKey());
+                }
+                snapshots.add(snapshot);
                 for (String name : values.keySet()) columns.putIfAbsent(name,metadata.get(name));
                 rows.add(values);
             }

@@ -146,6 +146,13 @@ class FieldContributionPipelineTest extends BaseDBTest {
         assertEquals(1,reads.get());assertEquals("value-1",note(1));assertEquals("value-1",note(2));
         assertNull(row.note);
     }
+    @Test void batchSqlExpressionContributionIsRejectedRatherThanStoredAsText() {
+        Fill fill=new Fill("fill","note","sql:upper(note)",true);
+        TableUpdate update=DB.table.updateWrapper(TABLE).options(DbOptions.resolve(DbOperation.UPDATE,fill));
+        assertThrows(RuntimeException.class,()->update.batch(Collections.singletonList(
+                new JSONMap().set("id",1).set("label","changed"))));
+        assertEquals("old-note",note(1));
+    }
     @Test void invalidContributionInLaterChunkPreventsAllWrites() {
         Fill fill=new Fill("fill","note",null,false) {
             @Override public FieldContribution contributeUpdateFields(FieldContext context) {
