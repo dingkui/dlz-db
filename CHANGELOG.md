@@ -8,7 +8,9 @@
 
 ### 新增
 
-- 增加 `SqlBuildInterceptor` 扩展契约，并通过 `DB.config.plugin(...)` 注册；逻辑删除通过内置拦截器接入。`DbPlugin` 注册中心本身不属于稳定 SPI。
+- 增加 `DbOptionPlugin` 注册契约，以及逻辑删除、多租户、数据权限、审计字段、乐观锁的业务接口和标准 Option；支持手动注册与 Spring/Solon Bean 自动安装。接入见 [业务插件指南](./docs/3.使用指南/3.10-默认Option与业务插件.md)。
+- 接通更新字段贡献、最终写入校验和执行后结果桩点；分页、内部改写和批量共用本次业务规则快照。默认集合初始化后冻结。
+- 乐观锁首版限单主键等值普通更新与可选插入初值；规则适用的批量及删除路径明确拒绝，不回写实体版本。
 - 增加 `DB.table` 按表名执行的直接 CRUD，包括按主键查询、更新和删除。
 - 增加 `DB.config` 配置入口，统一公开入口为 `DB.pojo/table/jdbc/sql/batch/ds/tx/config`。
 - 增加动态数据源连接测试能力。
@@ -22,6 +24,11 @@
 - 日志调用位置由框架写入 MDC，最终显示形式由应用日志 pattern 和控制台决定。
 
 ### 移除或替代
+
+- 旧 `SqlBuildInterceptor.supplyOptions` 动态供给已移除，旧自定义实现需迁移；内置旧逻辑删除类名保留注册期适配。默认集合不支持运行中追加或清空。
+- 移除线程逻辑删除开关；`ignoreLogicDelete` 改为当前 Wrapper 选项，`PojoDelete.physical()` 临时覆盖并恢复。
+- 批量字段补齐不再覆盖显式历史标记或修改输入对象；Table 显式 NULL 不恢复为 0。原生/预设 SQL 显式携带无法执行的结构化策略时拒绝。
+- 修复 SQLite 复合主键仅识别第一列的问题。
 
 - 移除 `DbJdbc.insert/update/delete`，统一使用 `DB.jdbc.execute(...)`。
 - 移除 `DbSql.insert/update/delete`，统一使用 `DB.sql.execute(...)`。

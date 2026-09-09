@@ -37,6 +37,7 @@ List<User> users = DB.pojo.selectWrapper(User.class)
 - **渐进使用**：可与已有 JDBC、MyBatis 或 MyBatis-Plus 项目并存并逐步迁移。
 - **动态数据源**：支持运行时注册数据源，并通过 lambda 控制使用范围。
 - **结果映射**：支持 Bean、`ResultMap`、分页以及 JSON 深层路径取值。
+- **业务插件**：通过默认 Option 接入逻辑删除、多租户、数据权限、审计字段和单条更新乐观锁，见 [接入指南](./docs/3.使用指南/3.10-默认Option与业务插件.md)。
 - **可诊断**：可记录 SQL、耗时，并将业务调用位置写入 MDC。
 - **AI 友好**：入口和返回规则集中，降低生成代码时的选择分支。
 

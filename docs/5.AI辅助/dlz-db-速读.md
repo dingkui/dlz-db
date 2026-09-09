@@ -37,7 +37,7 @@ Wrapper 主要解决单表条件构造。JOIN、CTE、UNION、窗口函数和复
 - `com.dlz.db.core.ds`（仅在编程式注册动态数据源时）
 - `com.dlz.kit.json`（仅在 Table、命名参数或 `ResultMap` 深层取值时；由 core 传递引入）
 
-框架扩展任务才考虑 `ISqlExecutor`、`ITxExecutor`、`DlzDbAdapter`、`DbDialect`、`DialectRegistry`、`SqlBuildInterceptor` 等 SPI，并应先读维护者文档和源码。
+框架扩展任务才考虑 `ISqlExecutor`、`ITxExecutor`、`DlzDbAdapter`、`DbDialect`、`DialectRegistry`、`DbOptionPlugin` 等 SPI，并应先读维护者文档和源码。
 
 `com.dlz.db.internal.*` 是实现包。业务代码、示例、工具类和生成代码都不得 import。Wrapper 以及 `Sort/Page` 等模型的少量继承签名可能显示 internal 类型，但不要显式声明、构造或扩展这些类型。
 
@@ -400,6 +400,8 @@ DB.pojo.updateWrapper(User.class)
 完整 reactor 使用 JDK 17+ 执行 `mvn -B clean verify`。只验证发行库的 Java 8 兼容命令见根目录 `TESTING.md`。
 
 ## 15. 按需继续读取
+
+- 默认 Option、租户、行权限、审计和乐观锁：[业务插件指南](../3.使用指南/3.10-默认Option与业务插件.md)。使用真实插件接口；不要生成旧动态 `supplyOptions`，不要假定原生 SQL 自动受这些结构化策略保护。
 
 - Spring Boot：[`1.框架差异/spring-boot.md`](./1.框架差异/spring-boot.md)
 - Solon：[`1.框架差异/solon.md`](./1.框架差异/solon.md)
