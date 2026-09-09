@@ -62,8 +62,8 @@ class OptionPointBindingsTest {
     void shouldRegisterCompleteStandardPointMatrix() {
         OptionPointRegistry registry = StandardOptionPoints.REGISTRY;
 
-        // 只登记已接线的 9 个桩点；未接线设计见 option/point/FUTURE-POINTS.md
-        assertEquals(9, registry.asList().size());
+        // 只登记已接线的 10 个桩点；未接线设计见 option/point/FUTURE-POINTS.md
+        assertEquals(10, registry.asList().size());
         assertPoints(registry, OptionPointMode.SINGLE, operations(DbOperation.INSERT),
                 InsertNullFieldPoint.class);
         assertPoints(registry, OptionPointMode.MERGE, operations(DbOperation.INSERT),
@@ -73,6 +73,8 @@ class OptionPointBindingsTest {
         assertPoints(registry, OptionPointMode.SINGLE, operations(DbOperation.DELETE),
                 DeleteModePoint.class, LogicDeleteValuePoint.class);
         assertPoints(registry, OptionPointMode.MERGE, operations(DbOperation.UPDATE,DbOperation.DELETE), UpdateFieldPoint.class);
+        assertPoints(registry, OptionPointMode.CHAIN, operations(DbOperation.INSERT,DbOperation.UPDATE,DbOperation.DELETE),
+                WriteValidationPoint.class);
         assertPoints(registry, OptionPointMode.MERGE, readWriteOperations(), WherePoint.class);
         assertPoints(registry, OptionPointMode.SINGLE, operations(DbOperation.SELECT),
                 DeletedDataPoint.class, SelectLockPoint.class);

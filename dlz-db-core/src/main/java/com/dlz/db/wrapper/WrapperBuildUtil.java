@@ -5,6 +5,7 @@ import com.dlz.db.internal.enums.DbBuildEnum;
 import com.dlz.db.util.SqlUtil;
 import com.dlz.db.internal.para.ParaMap;
 import com.dlz.db.option.point.UpdateFieldPoint;
+import com.dlz.db.option.point.WriteValidationPoint;
 import com.dlz.db.option.point.context.FieldSource;
 import com.dlz.db.exception.DbParameterException;
 import com.dlz.db.internal.items.JdbcItem;
@@ -102,6 +103,10 @@ public class WrapperBuildUtil {
         }
         if (maker instanceof TableInsert) {
             buildInsertSql((TableInsert) maker, effective);
+        }
+        if (maker instanceof TableDelete) {
+            validateFields(fieldContext(maker,DbOperation.DELETE,effective,java.util.Collections.emptyMap(),
+                    java.util.Collections.emptyMap(),java.util.Collections.emptyMap(),java.util.Collections.emptyMap()));
         }
     }
 
@@ -207,7 +212,7 @@ public class WrapperBuildUtil {
         }
         // 应用桩点：逻辑删除/租户 等自动注入插入字段
         final String tableName = maker.getTableName();
-        completeFields(maker, DbOperation.INSERT, maker.insertValues, insertValues, effective);
+        validateFields(completeFields(maker, DbOperation.INSERT, maker.insertValues, insertValues, effective));
         for (Map.Entry<String, Object> entry : insertValues.entrySet()) {
             String paraName = entry.getKey();
             Object value = entry.getValue();
@@ -277,6 +282,12 @@ public class WrapperBuildUtil {
         return fieldContext(maker,sqlOperation,options,original,values,inputSources,sources);
     }
 
+    /** 校验全部贡献后的实际待写入值，拒绝规则在生成 SQL 参数前生效。 */
+    static void validateFields(FieldContext context) {
+        for (WriteValidationPoint point : context.getOptions().getPointBindings().chain(WriteValidationPoint.class))
+            point.validateWrite(context);
+    }
+
     private static FieldContext fieldContext(AParaTable<?> maker, DbOperation sqlOperation, DbOptions options,
                                              Map<String,Object> input, Map<String,Object> values,
                                              Map<String,FieldSource> inputSources, Map<String,FieldSource> sources) {
@@ -300,7 +311,7 @@ public class WrapperBuildUtil {
         if (values.isEmpty()) {
             throw new SystemException("更新字段信息未设置");
         }
-        completeFields(maker, DbOperation.UPDATE, maker.updateSets, values, options);
+        validateFields(completeFields(maker, DbOperation.UPDATE, maker.updateSets, values, options));
         for (Map.Entry<String, Object> entry : values.entrySet()) {
             String paraName = entry.getKey();
             Object value = entry.getValue();

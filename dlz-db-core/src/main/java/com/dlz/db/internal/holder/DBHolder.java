@@ -178,6 +178,8 @@ public class DBHolder {
     /** 写入入口的操作类型由结构化构造器确定，原生 SQL 不增加默认策略。 */
     public static <R> R writeDb(com.dlz.db.internal.inf.ISqlPara executor, Function<ICommService, R> action) {
         AParaTable<?> maker = tableMaker(executor);
+        if (maker == null && executor instanceof DbOptionAware && !((DbOptionAware)executor).getDbOptions().isEmpty())
+            throw new com.dlz.db.exception.DbParameterException("原生及预设 SQL 写入不支持结构化 Option 策略");
         DbOperation operation = maker instanceof com.dlz.db.wrapper.TableInsert ? DbOperation.INSERT : DbOperation.UPDATE;
         return doDb(service -> withOptions(executor, operation, false, () -> action.apply(service)));
     }

@@ -9,6 +9,7 @@ import com.dlz.db.internal.para.AParaTable;
 import com.dlz.db.model.BatchResult;
 import com.dlz.db.option.*;
 import com.dlz.db.option.point.*;
+import com.dlz.db.option.point.context.*;
 import com.dlz.db.util.DbConvertUtil;
 import java.util.*;
 
@@ -35,6 +36,7 @@ final class BatchWriteSupport {
         for (DbOption option : options.asList()) {
             boolean supported = operation == DbOperation.INSERT ? option instanceof InsertFieldPoint
                     : option instanceof WherePoint || option instanceof UpdateFieldPoint;
+            supported = supported || option instanceof WriteValidationPoint;
             if (!supported || option instanceof InsertNullFieldPoint || option instanceof UpdateNullFieldPoint)
                 throw new DbParameterException("固定列批处理不支持此选项：" + option.key());
         }
@@ -50,6 +52,7 @@ final class BatchWriteSupport {
             if (!name.equals(idColumn)) columns.put(name,metadata.get(name));
         }
         List<Map<String,Object>> rows = new ArrayList<>();
+        List<FieldContext> snapshots = new ArrayList<>();
         Set<String> previousSources = maker.getBeanInputColumns();
         try {
             for (Map<String,Object> input : inputs) {
@@ -59,7 +62,7 @@ final class BatchWriteSupport {
                 if (idColumn != null) values.remove(idColumn);
                 if (maker.getEntityType() != null) values.values().removeIf(Objects::isNull);
                 if (values.isEmpty()) throw new DbParameterException("批量写入业务字段未设置");
-                WrapperBuildUtil.completeFields(maker,operation,input,values,options);
+                snapshots.add(WrapperBuildUtil.completeFields(maker,operation,input,values,options));
                 for (String name : values.keySet()) columns.putIfAbsent(name,metadata.get(name));
                 rows.add(values);
             }
@@ -71,6 +74,16 @@ final class BatchWriteSupport {
         List<Object[]> parameters = new ArrayList<>();
         for (int rowIndex=0;rowIndex<rows.size();rowIndex++) {
             Map<String,Object> row = rows.get(rowIndex);
+            FieldContext snapshot = snapshots.get(rowIndex);
+            Map<String,FieldSource> sources = new LinkedHashMap<>(snapshot.getWriteSources());
+            for (String column : columns.keySet()) {
+                if (!row.containsKey(column)) {
+                    row.put(column,null);
+                    sources.put(column,FieldSource.IMPLICIT_NULL);
+                }
+            }
+            WrapperBuildUtil.validateFields(new FieldContext(operation,operation,table,maker.getEntityType(),
+                    options,snapshot.getWhereColumns(),snapshot.getInputValues(),row,snapshot.getInputSources(),sources));
             Object[] values = new Object[columns.size() + (idColumn == null ? 0 : 1)];
             int index=0;
             for (Map.Entry<String,Integer> column : columns.entrySet())
