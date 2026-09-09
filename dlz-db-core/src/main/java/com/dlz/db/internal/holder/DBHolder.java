@@ -140,12 +140,74 @@ public class DBHolder {
                 : DbPlugin.effectiveOptions(operation, maker.getTableName(), maker.getDbOptions());
     }
 
+    /** 没有执行作用域时，手动创建的上下文拥有独立快照。 */
+    public static com.dlz.db.internal.holder.OptionValues currentOptionValues() {
+        OptionExecution execution = OPTION_EXECUTION.get();
+        return execution == null ? new OptionValues(false) : execution.values;
+    }
+
+    private static AParaTable<?> tableMaker(Object executor) {
+        Object para = executor instanceof AParaPojo ? ((AParaPojo<?, ?>) executor).getPm() : executor;
+        return para instanceof AParaTable ? (AParaTable<?>) para : null;
+    }
+
+    /** 每次真正调用建立新快照，嵌套调用即使复用同一构造器也相互隔离。 */
+    public static <R> R withOptions(Object executor, DbOperation operation, boolean batch, Supplier<R> action) {
+        AParaTable<?> maker = tableMaker(executor);
+        if (maker == null) return action.get();
+        DbOptions options = DbPlugin.effectiveOptions(operation, maker.getTableName(), maker.getDbOptions());
+        OptionExecution previous = OPTION_EXECUTION.get();
+        OPTION_EXECUTION.set(new OptionExecution(maker, options, new OptionValues(batch)));
+        try { return action.get(); }
+        finally { restoreOptions(previous); }
+    }
+
+    /** 同一次构建内所有桩点共用快照；预览 SQL 不把本次值留给下次执行。 */
+    public static void buildWithOptions(AParaTable<?> maker, DbOperation operation,
+                                        java.util.function.Consumer<DbOptions> action) {
+        OptionExecution current = OPTION_EXECUTION.get();
+        if (current != null && current.maker == maker) {
+            action.accept(current.options);
+        } else {
+            withOptions(maker, operation, false, () -> {
+                action.accept(OPTION_EXECUTION.get().options);
+                return null;
+            });
+        }
+    }
+
+    /** 写入入口的操作类型由结构化构造器确定，原生 SQL 不增加默认策略。 */
+    public static <R> R writeDb(com.dlz.db.internal.inf.ISqlPara executor, Function<ICommService, R> action) {
+        AParaTable<?> maker = tableMaker(executor);
+        DbOperation operation = maker instanceof com.dlz.db.wrapper.TableInsert ? DbOperation.INSERT : DbOperation.UPDATE;
+        return doDb(service -> withOptions(executor, operation, false, () -> action.apply(service)));
+    }
+
+    /** DELETE 改写仅更换物理构造器，沿用删除判断阶段的业务快照。 */
+    public static <R> R rewriteDb(com.dlz.db.internal.inf.ISqlPara executor, DbOptions options,
+                                  Function<ICommService, R> action) {
+        OptionExecution previous = OPTION_EXECUTION.get();
+        OPTION_EXECUTION.set(new OptionExecution(tableMaker(executor), options,
+                previous == null ? new OptionValues(false) : previous.values));
+        try { return doDb(action); }
+        finally { restoreOptions(previous); }
+    }
+
+    private static void restoreOptions(OptionExecution previous) {
+        if (previous == null) OPTION_EXECUTION.remove(); else OPTION_EXECUTION.set(previous);
+    }
+
     private static final class OptionExecution {
         final AParaTable<?> maker;
         final DbOptions options;
+        final OptionValues values;
         OptionExecution(AParaTable<?> maker, DbOptions options) {
+            this(maker, options, new OptionValues(false));
+        }
+        OptionExecution(AParaTable<?> maker, DbOptions options, OptionValues values) {
             this.maker = maker;
             this.options = options;
+            this.values = values;
         }
     }
     public static <R> R doDao(Function<ISqlExecutor, R> s) {

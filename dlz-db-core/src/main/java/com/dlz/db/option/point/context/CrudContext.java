@@ -8,7 +8,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /** CRUD 构建阶段的不可变上下文。 */
-public final class CrudContext {
+public final class CrudContext extends OperationContext {
     private final DbOperation operation;
     private final String tableName;
     private final Class<?> entityType;

@@ -111,6 +111,11 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
     }
 
     public BatchResult batch(List<JSONMap> valueBeans, int batchSize) {
+        return com.dlz.db.internal.holder.DBHolder.withOptions(this, com.dlz.db.option.DbOperation.UPDATE, true,
+                () -> batchInScope(valueBeans, batchSize));
+    }
+
+    private BatchResult batchInScope(List<JSONMap> valueBeans, int batchSize) {
         BatchResult.Builder result = BatchResult.builder(valueBeans.size(), batchSize);
         if (valueBeans.isEmpty()) {
             return result.build();

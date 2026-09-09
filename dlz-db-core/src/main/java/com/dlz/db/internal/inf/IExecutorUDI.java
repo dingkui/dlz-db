@@ -15,6 +15,6 @@ public interface IExecutorUDI extends ISqlPara {
      * <pre>int rows = DB.pojo.update(user).set(...).where(...).execute();</pre>
      */
     default int execute() {
-        return DBHolder.doDb(s -> s.execute(this));
+        return DBHolder.writeDb(this, s -> s.execute(this));
     }
 }

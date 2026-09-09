@@ -65,6 +65,11 @@ public class PojoInsert<T> extends AParaPojo<T, TableInsert> implements IExecuto
     }
 
     public BatchResult batch(List<T> valueBeans, int batchSize) {
+        return com.dlz.db.internal.holder.DBHolder.withOptions(this, com.dlz.db.option.DbOperation.INSERT, true,
+                () -> batchInScope(valueBeans, batchSize));
+    }
+
+    private BatchResult batchInScope(List<T> valueBeans, int batchSize) {
         BatchResult.Builder result = BatchResult.builder(valueBeans.size(), batchSize);
         if (valueBeans.isEmpty()) {
             return result.build();

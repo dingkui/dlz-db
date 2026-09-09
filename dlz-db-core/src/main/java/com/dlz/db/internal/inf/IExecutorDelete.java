@@ -50,7 +50,18 @@ public interface IExecutorDelete<ME extends IExecutorDelete>
      */
     default int execute() {
         try {
-            final DbOptions effective = DbPlugin.effectiveOptions(DbOperation.DELETE, getTableName(), userOptions(this));
+            return DBHolder.withOptions(this, DbOperation.DELETE, false, () -> executeDelete());
+        } finally {
+            SqlRunThreadHolder.removeLogicDeleteSetting();
+        }
+    }
+
+    default int executeDelete() {
+        try {
+            Object para = this instanceof AParaPojo ? ((AParaPojo<?, ?>) this).getPm() : this;
+            final DbOptions effective = para instanceof AParaTable
+                    ? DBHolder.effectiveOptions((AParaTable<?>) para, DbOperation.DELETE)
+                    : DbPlugin.effectiveOptions(DbOperation.DELETE, getTableName(), userOptions(this));
             DeleteModePoint modePoint = effective.getPointBindings().single(DeleteModePoint.class);
             DeleteMode mode = modePoint == null ? null : modePoint.chooseDeleteMode(
                     new CrudContext(DbOperation.DELETE, getTableName(), entityType(this), effective));
@@ -68,7 +79,7 @@ public interface IExecutorDelete<ME extends IExecutorDelete>
                 throw new DbParameterException("表[" + getTableName() + "]无法执行指定的逻辑删除");
             }
             // 未显式要求逻辑删除时，保持原有默认删除规则。
-            return DBHolder.doDb(this, effective, s -> s.execute(this));
+            return DBHolder.rewriteDb(this, effective, s -> s.execute(this));
         } finally {
             SqlRunThreadHolder.removeLogicDeleteSetting();
         }
@@ -107,7 +118,7 @@ public interface IExecutorDelete<ME extends IExecutorDelete>
             final ParaMap pm = ((AParaPojo<?, ?>) executor).getPm();
             update.getPara().putAll(pm.getPara());
         }
-        return DBHolder.doDb(update, effective, s -> s.execute(update));
+        return DBHolder.rewriteDb(update, effective, s -> s.execute(update));
     }
 
     /**

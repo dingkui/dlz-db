@@ -11,6 +11,6 @@ public interface IExecutorInsert extends IExecutorUDI {
      * <pre>Long id = DB.table.insertWrapper("user").value(values).insertWithAutoKey();</pre>
      */
     default Long insertWithAutoKey() {
-        return DBHolder.doDb(s -> s.insertWithAutoKey(this));
+        return DBHolder.writeDb(this, s -> s.insertWithAutoKey(this));
     }
 }

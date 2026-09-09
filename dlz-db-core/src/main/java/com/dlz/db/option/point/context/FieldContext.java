@@ -7,7 +7,7 @@ import java.util.Collections;
 import java.util.List;
 
 /** 字段聚合时的只读操作快照。 */
-public final class FieldContext {
+public final class FieldContext extends OperationContext {
     private final DbOperation operation;
     private final String tableName;
     private final Class<?> entityType;

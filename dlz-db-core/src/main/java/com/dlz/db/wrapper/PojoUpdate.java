@@ -117,6 +117,11 @@ public class PojoUpdate<T> extends APojoQuery<PojoUpdate<T>, T, TableUpdate> imp
     }
 
     public BatchResult batch(List<T> valueBeans, int batchSize) {
+        return com.dlz.db.internal.holder.DBHolder.withOptions(this, com.dlz.db.option.DbOperation.UPDATE, true,
+                () -> batchInScope(valueBeans, batchSize));
+    }
+
+    private BatchResult batchInScope(List<T> valueBeans, int batchSize) {
         BatchResult.Builder result = BatchResult.builder(valueBeans.size(), batchSize);
         if (valueBeans.isEmpty()) {
             return result.build();

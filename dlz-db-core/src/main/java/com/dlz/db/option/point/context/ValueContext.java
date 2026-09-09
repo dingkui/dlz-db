@@ -3,7 +3,7 @@ package com.dlz.db.option.point.context;
 import com.dlz.db.option.DbOperation;
 
 /** 单个字段值转换时的不可变上下文。 */
-public final class ValueContext {
+public final class ValueContext extends OperationContext {
     private final DbOperation operation;
     private final String tableName;
     private final String fieldName;

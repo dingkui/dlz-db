@@ -77,7 +77,10 @@ public class WrapperBuildUtil {
      *
      */
     public static void buildSql(AParaTable maker) {
-        DbOptions effective = DBHolder.effectiveOptions(maker, operation(maker));
+        DBHolder.buildWithOptions(maker, operation(maker), effective -> buildSql(maker, effective));
+    }
+
+    private static void buildSql(AParaTable maker, DbOptions effective) {
         maker.getSqlItem().setSqlKey(maker.getSql());
         maker.addPara(MAKER_TABLE_NAME, maker.getTableName());
         if (maker instanceof AQuery) {
@@ -122,7 +125,7 @@ public class WrapperBuildUtil {
      * 再生成最终 WHERE 子句。
      */
     public static void buildWhere(AQuery maker) {
-        buildWhere(maker, DBHolder.effectiveOptions(maker, operation(maker)));
+        DBHolder.buildWithOptions(maker, operation(maker), effective -> buildWhere(maker, effective));
     }
 
     private static void buildWhere(AQuery maker, DbOptions effective) {
@@ -198,7 +201,7 @@ public class WrapperBuildUtil {
      * 再生成最终 INSERT 语句。
      */
     public static void buildInsertSql(TableInsert maker) {
-        buildInsertSql(maker, DBHolder.effectiveOptions(maker, DbOperation.INSERT));
+        DBHolder.buildWithOptions(maker, DbOperation.INSERT, effective -> buildInsertSql(maker, effective));
     }
 
     private static void buildInsertSql(TableInsert maker, DbOptions effective) {
@@ -257,7 +260,7 @@ public class WrapperBuildUtil {
      *
      */
     public static void buildUpdateSql(TableUpdate maker) {
-        buildUpdateSql(maker, DBHolder.effectiveOptions(maker, DbOperation.UPDATE));
+        DBHolder.buildWithOptions(maker, DbOperation.UPDATE, effective -> buildUpdateSql(maker, effective));
     }
 
     private static void buildUpdateSql(TableUpdate maker, DbOptions options) {
