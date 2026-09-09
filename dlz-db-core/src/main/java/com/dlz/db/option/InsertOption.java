@@ -6,6 +6,12 @@ import com.dlz.db.option.point.context.NullFieldMode;
 
 /** 插入操作内置选项。 */
 public final class InsertOption implements DbOption, InsertNullFieldPoint {
+    // 保留此前自动计算的序列化版本号。
+    private static final long serialVersionUID = -621321710049179325L;
+
+    /** 读回时恢复内置常量，保持 has 和单例比较的语义。 */
+    private Object readResolve() { return nullFieldMode == NullFieldMode.INCLUDE ? INCLUDE_NULL : IGNORE_NULL; }
+
     public static final InsertOption IGNORE_NULL = new InsertOption("insert.null", "IGNORE_NULL", NullFieldMode.IGNORE);
     public static final InsertOption INCLUDE_NULL = new InsertOption("insert.null", "INCLUDE_NULL", NullFieldMode.INCLUDE);
 

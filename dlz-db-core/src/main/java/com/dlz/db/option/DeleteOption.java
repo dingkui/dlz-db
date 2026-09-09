@@ -6,6 +6,12 @@ import com.dlz.db.option.point.context.DeleteMode;
 
 /** 删除操作内置选项。 */
 public final class DeleteOption implements DbOption, DeleteModePoint {
+    // 保留此前自动计算的序列化版本号。
+    private static final long serialVersionUID = -2391642669004870003L;
+
+    /** 读回时恢复内置常量，保持 has 和单例比较的语义。 */
+    private Object readResolve() { return mode == DeleteMode.LOGICAL ? LOGIC : PHYSICAL; }
+
     public static final DeleteOption LOGIC = new DeleteOption("delete.mode", "LOGIC", DeleteMode.LOGICAL);
     public static final DeleteOption PHYSICAL = new DeleteOption("delete.mode", "PHYSICAL", DeleteMode.PHYSICAL);
 

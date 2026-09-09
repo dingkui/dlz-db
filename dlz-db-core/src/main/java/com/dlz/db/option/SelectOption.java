@@ -8,6 +8,8 @@ import com.dlz.db.option.point.context.SelectLockMode;
 
 /** 查询操作内置选项。 */
 public class SelectOption implements DbOption {
+    // 保留此前自动计算的序列化版本号。
+    private static final long serialVersionUID = 1281712352749651934L;
     public static final SelectOption INCLUDE_DELETED = new IncludeDeletedOption();
     public static final SelectOption FOR_UPDATE = new ForUpdateOption();
 
@@ -35,6 +37,8 @@ public class SelectOption implements DbOption {
     }
 
     private static final class IncludeDeletedOption extends SelectOption implements DeletedDataPoint {
+        private static final long serialVersionUID = -6526154241376163434L;
+        private Object readResolve() { return INCLUDE_DELETED; }
         private IncludeDeletedOption() {
             super("select.deleted", "INCLUDE_DELETED");
         }
@@ -46,6 +50,8 @@ public class SelectOption implements DbOption {
     }
 
     private static final class ForUpdateOption extends SelectOption implements SelectLockPoint {
+        private static final long serialVersionUID = -3443768029217521318L;
+        private Object readResolve() { return FOR_UPDATE; }
         private ForUpdateOption() {
             super("select.lock", "FOR_UPDATE");
         }
