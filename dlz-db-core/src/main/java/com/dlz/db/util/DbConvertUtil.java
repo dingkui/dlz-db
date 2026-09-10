@@ -1,6 +1,7 @@
 package com.dlz.db.util;
 
 import com.dlz.db.exception.DbException;
+import com.dlz.db.internal.sql.SqlText;
 import com.dlz.db.internal.mapper.dbtype.ITableColumnMapper;
 import com.dlz.db.internal.mapper.dbtype.TableColumnMapper;
 import com.dlz.db.internal.mapper.name.INameConverter;
@@ -126,14 +127,14 @@ public class DbConvertUtil {
     }
 
     /**
-     * 校验更新表达式中的列名和简单 SQL 表达式。
+     * 接收开发者提供的数据库表达式；不转换名称，具体语法由数据库校验。
      *
      * @param expression 原生表达式
      * @return 规范化表达式
      */
     public static String requireSqlExpression(String expression) {
         String value = expression == null ? null : expression.trim();
-        if (!isSimpleSqlExpression(value)) {
+        if (value == null || value.isEmpty() || SqlText.code(value,true).indexOf(';') >= 0) {
             throw new DbException("SQL表达式不合法: " + expression, 1002);
         }
         return value;
@@ -148,32 +149,6 @@ public class DbConvertUtil {
             if (index < 0) return false;
         }
         return index == value.length();
-    }
-
-    private static boolean isSimpleSqlExpression(String value) {
-        if (value == null || value.isEmpty()) return false;
-        int index = readIdentifier(value, 0);
-        if (index < 0) return false;
-        while (index < value.length()) {
-            while (index < value.length() && Character.isWhitespace(value.charAt(index))) index++;
-            if (index == value.length() || "+-*/".indexOf(value.charAt(index)) < 0) return false;
-            index++;
-            while (index < value.length() && Character.isWhitespace(value.charAt(index))) index++;
-            if (index == value.length()) return false;
-            if (Character.isDigit(value.charAt(index))) {
-                while (index < value.length() && Character.isDigit(value.charAt(index))) index++;
-                if (index < value.length() && value.charAt(index) == '.') {
-                    index++;
-                    int decimalStart = index;
-                    while (index < value.length() && Character.isDigit(value.charAt(index))) index++;
-                    if (decimalStart == index) return false;
-                }
-            } else {
-                index = readIdentifier(value, index);
-                if (index < 0) return false;
-            }
-        }
-        return true;
     }
 
     private static int readIdentifier(String value, int index) {

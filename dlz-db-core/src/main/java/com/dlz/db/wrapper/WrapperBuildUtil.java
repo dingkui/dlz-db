@@ -342,7 +342,7 @@ public class WrapperBuildUtil {
             String v = (String) value;
             if (v.startsWith("sql:")) {
                 sbSets.append(DbConvertUtil.requireSqlExpression(
-                        DbConvertUtil.toDbNames(v.substring(4))));
+                        v.substring(4)));
                 return true;
             }
         }
