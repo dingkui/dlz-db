@@ -79,7 +79,7 @@ public enum DbOperateEnum {
         if (value instanceof String) {
             String v = (String) value;
             if (v.startsWith("sql:")) {
-                condition.addScopedPara(key, v.substring(4));
+                condition.addScopedPara(key, DbConvertUtil.requireSqlExpression(v.substring(4)));
                 return condition;
             }
         }

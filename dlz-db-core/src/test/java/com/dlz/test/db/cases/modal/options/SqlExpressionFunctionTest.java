@@ -86,4 +86,23 @@ class SqlExpressionFunctionTest extends BaseDBTest {
             assertThrows(RuntimeException.class,()->DB.table.updateWrapper(TABLE).set("label","sql:"+expression).eq("id",1).execute());
         assertEquals("old",label(1));
     }
+    @Test void inAndNotInRejectCommentsAndInvalidExpressions() {
+        for(String expression:Arrays.asList("SELECT id FROM "+TABLE+" /* comment */",
+                "SELECT id FROM "+TABLE+" -- comment\n", "SELECT id FROM "+TABLE+" # comment",
+                "SELECT 1; SELECT 2", "  ")) {
+            assertThrows(RuntimeException.class,()->DB.table.selectWrapper(TABLE).in("id","sql:"+expression).queryList());
+            assertThrows(RuntimeException.class,()->DB.table.selectWrapper(TABLE).notIn("id","sql:"+expression).queryList());
+            assertThrows(RuntimeException.class,()->DB.table.updateWrapper(TABLE).set("label","changed").in("id","sql:"+expression).execute());
+        }
+        assertEquals("old",label(1));
+    }
+    @Test void inSubqueryFunctionsAndLiteralCommentSymbolsStillExecute() {
+        assertEquals(1,DB.table.selectWrapper(TABLE).in("id","sql:SELECT abs(-1)").queryList().size());
+        assertEquals(0,DB.table.selectWrapper(TABLE).notIn("id","sql:SELECT abs(-1)").queryList().size());
+        DB.table.updateWrapper(TABLE).set("label","a--b /*text*/ #text").eq("id",1).execute();
+        assertEquals(1,DB.table.selectWrapper(TABLE).in("label","sql:SELECT 'a--b /*text*/ #text'").queryList().size());
+        TableQuery query=DB.table.selectWrapper(TABLE).in("id","sql:SELECT #{chosen}");
+        query.addPara("chosen",1);
+        assertEquals(1,query.queryList().size());
+    }
 }
