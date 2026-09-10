@@ -70,6 +70,37 @@ class InternalParameterNamespaceTest extends BaseDBTest {
         }
         assertEquals("old",value("label",1));
     }
+    @Test void differentValuesWithTheSameConditionNameFailBeforeWriting() {
+        TableUpdate update=DB.table.updateWrapper(TABLE).set("label","bad")
+                .sql("id=#{value}",new JSONMap().set("value",1))
+                .sql("id<>#{value}",new JSONMap().set("value",2));
+        assertThrows(RuntimeException.class,update::execute);
+        assertEquals("old",value("label",1));assertEquals("other",value("label",2));
+    }
+    @Test void identicalConditionValuesCanBeSharedAndReplacedOnTheNextBuild() {
+        TableQuery query=DB.table.selectWrapper(TABLE)
+                .sql("id=#{value}",new JSONMap().set("value",1))
+                .sql("id>=#{value}",new JSONMap().set("value",1));
+        for(int i=0;i<3;i++) assertEquals(1,query.queryOne().getInt("id"));
+        query.where(com.dlz.db.internal.condition.Condition.where(TABLE)
+                .sql("id=#{value}",new JSONMap().set("value",2)));
+        assertEquals(2,query.queryOne().getInt("id"));
+        query.where(com.dlz.db.internal.condition.Condition.where(TABLE)).setAllowFullQuery(true);
+        assertEquals(2,query.count());assertFalse(query.getPara().containsKey("value"));
+    }
+    @Test void explicitGlobalParametersRemainEditableAndConflictingConditionsAreRejected() {
+        TableQuery query=DB.table.selectWrapper(TABLE).sql("id=#{idValue}",null);
+        query.addPara("idValue",1);assertEquals(1,query.queryOne().getInt("id"));
+        query.addPara("idValue",2);assertEquals(2,query.queryOne().getInt("id"));
+        query.sql("id=#{idValue}",new JSONMap().set("idValue",1));
+        assertThrows(RuntimeException.class,query::queryList);
+    }
+    @Test void identicalNullConditionParametersRemainValid() {
+        TableQuery query=DB.table.selectWrapper(TABLE)
+                .sql("#{empty} IS NULL",new JSONMap().set("empty",null))
+                .sql("#{empty} IS NULL",new JSONMap().set("empty",null));
+        assertEquals(2,query.count());assertEquals(2,query.count());
+    }
     @Test void queryAndDeleteKeepFormerTemplateNamesAsBusinessParameters() {
         TableQuery query=DB.table.selectWrapper(TABLE).sql("label=#{columns}",new JSONMap().set("columns","old"));
         assertEquals(1,query.count());assertEquals(1,query.queryOne().getInt("id"));

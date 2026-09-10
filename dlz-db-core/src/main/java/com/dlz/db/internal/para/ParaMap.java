@@ -88,6 +88,20 @@ public class ParaMap<ME extends ParaMap> implements Serializable , ISqlPara, ICh
         scopedParaKeys.clear();
     }
 
+    /** 条件绑定同名同值可共用，不同值必须由调用者改名。 */
+    public void addConditionParas(Map<String, Object> values) {
+        values.forEach((key, value) -> {
+            checkUserPara(key);
+            if (para.containsKey(key) && !java.util.Objects.deepEquals(para.get(key), value)) {
+                throw new DbParameterException("条件参数同名但值不同，请使用不同参数名：" + key);
+            }
+        });
+        values.forEach((key, value) -> {
+            // 全局用户参数继续由调用者管理；条件自身的参数随本次构建清理。
+            if (!para.containsKey(key)) addScopedPara(key, value);
+        });
+    }
+
     public ME addParas(Map<String, Object> map) {
         map.keySet().forEach(ParaMap::checkUserPara);
         for (String key : scopedParaKeys) {

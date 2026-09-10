@@ -111,7 +111,7 @@ public class Condition implements ICondAndOr<Condition>, ICondAddByKey<Condition
     }
 
     private void bindParas(ParaMap pm) {
-        pm.addParas(paras);
+        pm.addConditionParas(paras);
         if (scopedParas != null) pm.addScopedParas(scopedParas);
     }
 
