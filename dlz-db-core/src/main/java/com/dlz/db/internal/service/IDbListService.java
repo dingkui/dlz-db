@@ -4,7 +4,7 @@ import com.dlz.db.internal.inf.IExecutorQuery;
 import com.dlz.db.model.Page;
 import com.dlz.db.model.ResultMap;
 import com.dlz.db.wrapper.PojoQuery;
-import com.dlz.kit.util.system.ConvertUtil;
+import com.dlz.db.internal.util.BeanResults;
 
 import java.util.List;
 
@@ -27,12 +27,12 @@ public interface IDbListService extends IDbBaseService{
         return doDb(paraMap, jdbcSql -> getSqlExecutor().getList(jdbcSql.sql, jdbcSql.paras));
     }
     default <T> List<T> getBeanList(PojoQuery<T> wrapper) {
-        return doDb(wrapper, jdbcSql -> ConvertUtil.convertList(getSqlExecutor().getList(jdbcSql.sql, jdbcSql.paras),wrapper.getBeanClass()));
+        return doDb(wrapper, jdbcSql -> BeanResults.beans(getSqlExecutor().getList(jdbcSql.sql, jdbcSql.paras),wrapper.getBeanClass()));
     }
 
 
     default <T> List<T> getBeanList(IExecutorQuery paraMap, Class<T> t) {
-        return ConvertUtil.convertList(getMapList(paraMap), t);
+        return BeanResults.beans(getMapList(paraMap), t);
     }
     default long getCnt(IExecutorQuery paraMap) {
         return doCnt(paraMap, jdbcSql -> getSqlExecutor().getFirstColumn(jdbcSql.sql, Long.class, jdbcSql.paras));
