@@ -12,7 +12,7 @@ import com.dlz.db.internal.inf.IExecutorInsert;
 import com.dlz.db.model.BatchResult;
 import com.dlz.db.internal.para.AParaTable;
 import com.dlz.db.internal.holder.PojoCache;
-import com.dlz.db.util.DbConvertUtil;
+
 import com.dlz.kit.fn.DlzFn;
 import com.dlz.kit.fn.DlzFn2;
 import com.dlz.kit.json.JSONMap;
@@ -41,11 +41,11 @@ public class TableInsert extends AParaTable implements IExecutorInsert {
     }
 
     public <T> void value(DlzFn<T, ?> column, Object value) {
-        value(PojoCache.fnName(column), value);
+        value(PojoCache.fnName(getTableName(),column), value);
     }
 
     public TableInsert value(String key, Object value) {
-        String paraName = DbConvertUtil.toDbName(key);
+        String paraName = PojoCache.resolveColumn(getTableName(),key);
         if (!PojoCache.isColumnExists(getTableName(), paraName)) {
             log.warn("column is not exists:" + getTableName() + "." + paraName);
             return this;

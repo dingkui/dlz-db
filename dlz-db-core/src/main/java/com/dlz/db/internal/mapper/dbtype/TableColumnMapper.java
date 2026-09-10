@@ -9,7 +9,7 @@ import java.sql.Types;
 public class TableColumnMapper implements ITableColumnMapper {
     @Override
     public Object convertObj4Db(String tableName, String columnName, Object value) {
-        Integer dbClass = PojoCache.getTableColumnsInfo(tableName).get(columnName);
+        Integer dbClass = PojoCache.getTableColumnType(tableName,columnName);
         if(dbClass==null){
             return value;
         }

@@ -218,7 +218,7 @@ public class WrapperBuildUtil {
         for (Map.Entry<String, Object> entry : insertValues.entrySet()) {
             String paraName = entry.getKey();
             Object value = entry.getValue();
-            String columnName = paraName.replaceAll("`", "");
+            String columnName = ColumnNames.normalize(paraName);
 
             if (sbColumns.length() > 0) {
                 sbColumns.append(',');
@@ -262,15 +262,15 @@ public class WrapperBuildUtil {
             if (contribution == null) continue;
             for (FieldValue field : contribution.getWriteValues()) {
                 if (field == null) throw new DbParameterException("字段贡献不能为空");
-                String name = DbConvertUtil.toDbName(field.getFieldName());
-                if (context.isBatch()) name = name.toLowerCase(java.util.Locale.ROOT);
-                name = ColumnNames.key(values,name);
+                String name = PojoCache.resolveColumn(maker.getTableName(),field.getFieldName());
+
+                String valueName = ColumnNames.key(values,name);
                 String inputName = ColumnNames.key(original,name);
                 String replacementName = ColumnNames.key(replacements,name);
                 DbConvertUtil.validateDbName(name,"字段名");
                 if (!PojoCache.isColumnExists(maker.getTableName(),name))
                     throw new DbParameterException("插件贡献字段不存在：" + maker.getTableName() + "." + name);
-                if (!field.isReplace() && (values.containsKey(name)
+                if (!field.isReplace() && (values.containsKey(valueName)
                         || original.containsKey(inputName) && inputSources.get(inputName) != FieldSource.BEAN)) continue;
                 if (field.isReplace()) {
                     if (replacements.containsKey(replacementName) && !java.util.Objects.deepEquals(replacements.get(replacementName),field.getValue()))
@@ -281,8 +281,8 @@ public class WrapperBuildUtil {
                         ? ((TableInsert) maker).ignoreContribution(name,field.getValue())
                         : ((TableUpdate) maker).ignoreContribution(name,field.getValue());
                 if (!ignored) {
-                    values.put(name,field.getValue());
-                    sources.put(name,FieldSource.OPTION);
+                    ColumnNames.put(values,name,field.getValue());
+                    ColumnNames.put(sources,name,FieldSource.OPTION);
                 }
             }
         }
@@ -324,7 +324,7 @@ public class WrapperBuildUtil {
         for (Map.Entry<String, Object> entry : values.entrySet()) {
             String paraName = entry.getKey();
             Object value = entry.getValue();
-            String columnName = paraName.replaceAll("`", "");
+            String columnName = ColumnNames.normalize(paraName);
 
             if (sbSets.length() > 0) {
                 sbSets.append(",");

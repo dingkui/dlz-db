@@ -1,5 +1,6 @@
 package com.dlz.db.option.point.context;
 
+import com.dlz.db.internal.util.ColumnNames;
 import com.dlz.db.option.DbOperation;
 import com.dlz.db.option.DbOptions;
 import java.util.*;
@@ -39,11 +40,11 @@ public final class FieldContext extends CrudContext {
         this.writeValues = readonly(writeValues);
         this.inputSources = readonly(inputSources);
         this.writeSources = readonly(writeSources);
-        fieldNames = Collections.unmodifiableList(new ArrayList<>(writeValues.keySet()));
+        fieldNames = Collections.unmodifiableList(new ArrayList<>(this.writeValues.keySet()));
     }
 
     private static <T> Map<String,T> readonly(Map<String,T> values) {
-        return Collections.unmodifiableMap(new LinkedHashMap<>(values));
+        return Collections.unmodifiableMap(ColumnNames.normalized(values));
     }
 
     public DbOperation getSqlOperation() { return sqlOperation; }

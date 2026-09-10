@@ -1,5 +1,6 @@
 package com.dlz.db.internal.condition;
 
+import com.dlz.db.internal.util.ColumnNames;
 import com.dlz.db.internal.enums.DbBuildEnum;
 import com.dlz.db.internal.inf.ICondAddByFn;
 import com.dlz.db.internal.inf.ICondAddByKey;
@@ -149,15 +150,12 @@ public class Condition implements ICondAndOr<Condition>, ICondAddByKey<Condition
     }
 
     public boolean isContainCondition(String column) {
-        return children.stream().anyMatch(item -> item.runSql.startsWith(column + " "));
+        return getColumns().contains(ColumnNames.normalize(column));
     }
 
-    private static final java.util.regex.Pattern ORDINARY_COLUMN =
-            java.util.regex.Pattern.compile("[a-zA-Z0-9_.]+");
-
-    /** 只归一化普通列名的比较形式；带引号的标识符和实际 SQL 保持原样。 */
+    /** 比较名统一去引号并转小写，实际 SQL 保持原样。 */
     private static String comparisonColumn(String column) {
-        return ORDINARY_COLUMN.matcher(column).matches() ? column.toLowerCase(java.util.Locale.ROOT) : column;
+        return ColumnNames.normalize(column);
     }
 
     /** 顶层条件列的比较名；普通列名使用小写，供桩点避免重复注入。 */

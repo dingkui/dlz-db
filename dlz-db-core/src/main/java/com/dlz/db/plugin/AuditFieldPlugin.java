@@ -1,5 +1,6 @@
 package com.dlz.db.plugin;
 
+import com.dlz.db.internal.util.ColumnNames;
 import com.dlz.db.option.*;
 import com.dlz.db.option.point.context.*;
 import com.dlz.db.util.DbConvertUtil;
@@ -40,8 +41,8 @@ public interface AuditFieldPlugin extends DbOptionPlugin {
             List<FieldValue> fields=new ArrayList<>();
             Set<String> names=new HashSet<>();
             if (values != null) values.forEach((name,value)->{
-                String column=DbConvertUtil.validateDbName(DbConvertUtil.toDbName(name),"审计列");
-                if (!names.add(column)) throw new IllegalArgumentException("重复审计列："+column);
+                String column=DbConvertUtil.validateDbName(name,"审计列");
+                if (!names.add(ColumnNames.normalize(column))) throw new IllegalArgumentException("重复审计列："+column);
                 if (value instanceof String && ((String)value).startsWith("sql:"))
                     throw new IllegalArgumentException("审计字段需要实际值，请通过函数获取用户和时间");
                 fields.add(new FieldValue(column,value,replace));

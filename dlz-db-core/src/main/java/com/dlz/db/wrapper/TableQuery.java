@@ -30,8 +30,8 @@ public class TableQuery extends AQuery<TableQuery> implements ISqlPage<TableQuer
     public TableQuery select(String... columns) {
         if (columns.length > 0) {
             this.columns = Arrays.stream(columns)
-                    .map(column -> DbConvertUtil.validateDbName(column, "查询字段"))
-                    .map(DbConvertUtil::toDbNames)
+                    .map(column -> DbConvertUtil.validateDbName(PojoCache.resolveColumn(getTableName(),column), "查询字段"))
+
                     .collect(Collectors.joining(","));
         }
         return this;

@@ -1,5 +1,6 @@
 package com.dlz.db.option.point.context;
 
+import com.dlz.db.internal.util.ColumnNames;
 import com.dlz.db.option.DbOperation;
 import com.dlz.db.option.DbOptions;
 
@@ -7,7 +8,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.Map;
-import java.util.LinkedHashMap;
+
 
 /** CRUD 构建阶段的不可变上下文。 */
 public class CrudContext extends OperationContext {
@@ -36,7 +37,7 @@ public class CrudContext extends OperationContext {
         this.entityType = entityType;
         this.options = options == null ? DbOptions.resolve(operation) : options;
         this.inputValues = inputValues==null ? Collections.emptyMap()
-                : Collections.unmodifiableMap(new LinkedHashMap<>(inputValues));
+                : Collections.unmodifiableMap(ColumnNames.normalized(inputValues));
         this.equalityColumns = equalityColumns==null ? Collections.emptySet()
                 : Collections.unmodifiableSet(new HashSet<>(equalityColumns));
         this.whereColumns = whereColumns == null ? Collections.emptySet()
@@ -49,9 +50,9 @@ public class CrudContext extends OperationContext {
     public DbOptions getOptions() { return options; }
     /** 写入构建前的输入；查询和无输入上下文返回空 Map。 */
     public Map<String,Object> getInputValues() { return inputValues; }
-    /** 条件树确认始终成立的非 NULL 等值列；普通列名为小写，不推断原生 SQL 或 OR 分支。 */
+    /** 条件树确认始终成立的非 NULL 等值列；列名去引号后为小写，不推断原生 SQL 或 OR 分支。 */
     public Set<String> getEqualityColumns() { return equalityColumns; }
 
-    /** 调用方已在 WHERE 中声明的顶层条件列比较名；普通列名为小写，用于避免重复注入。 */
+    /** 调用方已在 WHERE 中声明的顶层条件列比较名；列名去引号后为小写，用于避免重复注入。 */
     public Set<String> getWhereColumns() { return whereColumns; }
 }

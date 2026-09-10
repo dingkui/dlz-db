@@ -52,7 +52,7 @@ public class PojoInsert<T> extends AParaPojo<T, TableInsert> implements IExecuto
     protected void wrapValues(List<Field> fields, T bean) {
         fields.forEach(field -> {
             Object value = FieldReflections.getValue(bean, field);
-            final String columnName = PojoCache.getDbName(field);
+            final String columnName = PojoCache.getDbName(getTableName(),field);
             getPm().value(columnName, value);
         });
     }
@@ -89,7 +89,7 @@ public class PojoInsert<T> extends AParaPojo<T, TableInsert> implements IExecuto
         List<Map<String,Object>> rows = new ArrayList<>();
         for (T bean : valueBeans) {
             Map<String,Object> row = new LinkedHashMap<>();
-            for (Field field : fields) row.put(PojoCache.getDbName(field),FieldReflections.getValue(bean,field));
+            for (Field field : fields) row.put(PojoCache.getDbName(getTableName(),field),FieldReflections.getValue(bean,field));
             rows.add(row);
         }
         return BatchWriteSupport.execute(getPm(),com.dlz.db.option.DbOperation.INSERT,

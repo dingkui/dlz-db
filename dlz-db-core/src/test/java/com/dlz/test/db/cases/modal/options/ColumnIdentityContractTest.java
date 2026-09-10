@@ -1,0 +1,111 @@
+package com.dlz.test.db.cases.modal.options;
+
+import com.dlz.db.DB;
+import com.dlz.db.core.anno.*;
+import com.dlz.db.internal.holder.PojoCache;
+import com.dlz.db.internal.mapper.name.*;
+import com.dlz.db.option.*;
+import com.dlz.db.option.point.WriteValidationPoint;
+import com.dlz.db.option.point.context.*;
+import com.dlz.db.plugin.*;
+import com.dlz.db.util.DbConvertUtil;
+import com.dlz.db.wrapper.*;
+import com.dlz.kit.json.JSONMap;
+import com.dlz.test.db.config.*;
+import org.junit.jupiter.api.*;
+import java.util.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** 同字段的内部身份唯一，执行名称独立保留。 */
+class ColumnIdentityContractTest extends BaseDBTest {
+    static final String TABLE="column_identity_contract";
+    List<DbOptionPlugin> saved; INameConverter names;
+    @TableName(TABLE) public static class Row {
+        @TableId(type=IdType.INPUT) public Long id=1L;
+        public String label="bean";
+        public String getLabel() {return label;}
+    }
+    @TableName(TABLE) public static class ExplicitRow {
+        @TableId(type=IdType.INPUT) public Long id=1L;
+        @TableField("`LaBeL`") public String label="annotated";
+        public String getLabel() {return label;}
+    }
+    @BeforeEach void prepare() {
+        saved=DefaultPlugins.snapshot();DefaultPlugins.clear();names=DbConvertUtil.defaultNameConvert;
+        DbConvertUtil.defaultNameConvert=new NameConvertCamel();
+        DB.jdbc.execute("CREATE TABLE IF NOT EXISTS "+TABLE+"(ID INTEGER PRIMARY KEY,tenant_id INTEGER,VERSION INTEGER,UPDATED_BY INTEGER,DELETED INTEGER,LaBeL TEXT)");
+        DB.jdbc.execute("DELETE FROM "+TABLE);
+        DB.jdbc.execute("INSERT INTO "+TABLE+" VALUES(1,1,4,7,0,'old')");
+    }
+    @AfterEach void restore() {DbConvertUtil.defaultNameConvert=names;DefaultPlugins.clear();saved.forEach(DefaultPlugins::register);}
+    long number(String column) {return DB.jdbc.selectWrapper("SELECT "+column+" FROM "+TABLE+" WHERE id=1").queryLong();}
+    @Test void metadataHasOneNormalizedKeyAndRetainsActualNames() {
+        assertEquals(new HashSet<>(Arrays.asList("id","tenant_id","version","updated_by","deleted","label")),PojoCache.getTableColumnsInfo(TABLE).keySet());
+        for(String column:Arrays.asList("LABEL","label","`LaBeL`","\"LABEL\"")) {
+            assertTrue(PojoCache.isColumnExists(TABLE,column));
+            assertNotNull(PojoCache.getTableColumnType(TABLE,column));
+            assertEquals("LaBeL",PojoCache.getTableInfo(TABLE).getColumnByDbName(column).getDbName());
+        }
+    }
+    @Test void lastSpellingAndValueWinWithoutMovingTheSetPosition() {
+        TableUpdate update=DB.table.updateWrapper(TABLE).set("TENANT_ID",1).set("LABEL","new").set("`tenant_id`",2).eq("\"ID\"",1);
+        assertTrue(update.jdbcSql().sql.contains("SET `tenant_id`=?,LABEL=? WHERE \"ID\" ="),update.jdbcSql().sql);
+        assertEquals(1,update.execute());assertEquals(2,number("tenant_id"));
+        update.set("\"tenant_id\"",null).execute();assertEquals(2,number("tenant_id"));
+        update.options(DbOptions.resolve(DbOperation.UPDATE,UpdateOption.INCLUDE_NULL)).execute();
+        assertNull(DB.jdbc.selectWrapper("SELECT tenant_id FROM "+TABLE+" WHERE ID=1").queryOne().get("tenant_id"));
+    }
+    @Test void everyQuotedAliasIsSubjectToTenantValidationAndPrimaryKeyExclusion() {
+        DefaultPlugins.register(TenantPlugin.of(c->new TenantPlugin.Rule("\"tenant_id\"",1)));
+        for(String column:Arrays.asList("tenant_id","TENANT_ID","`tenant_id`","\"TENANT_ID\"")) {
+            assertThrows(RuntimeException.class,()->DB.table.updateWrapper(TABLE).set(column,2).eq("ID",1).execute());
+            assertThrows(RuntimeException.class,()->DB.table.insertWrapper(TABLE).value("id",2).value(column,2).execute());
+        }
+        DefaultPlugins.clear();
+        DB.table.updateWrapper(TABLE).set("`id`",99).set("LABEL","safe").eq("id",1).execute();
+        assertEquals(1,number("ID"));assertEquals(1,number("tenant_id"));
+    }
+    @Test void quotedVersionAndLogicDeleteConditionsShareTheSameIdentity() {
+        DefaultPlugins.register(OptimisticLockPlugin.of(c->new OptimisticLockPlugin.Rule("\"VERSION\"")));
+        TableUpdate update=DB.table.updateWrapper(TABLE).set("LaBeL","changed").set("`version`",4).eq("`id`",1);
+        assertEquals(1,update.execute());assertEquals(5,number("VERSION"));
+        assertThrows(RuntimeException.class,update::execute);
+        DefaultPlugins.clear();DefaultPlugins.register(LogicDeletePlugin.of(c->new LogicDeletePlugin.Rule("\"DELETED\"",0,1)));
+        DB.jdbc.execute("UPDATE "+TABLE+" SET DELETED=1 WHERE ID=1");
+        assertEquals(1,DB.table.selectWrapper(TABLE).eq("`deleted`",1).count());
+    }
+    @Test void defaultPojoAndLambdaUseMetadataButExplicitAnnotationsKeepTheirSpelling() {
+        assertTrue(DB.pojo.updateWrapper(Row.class).set(new Row()).jdbcSql().sql.contains("SET LaBeL="));
+        assertTrue(DB.pojo.updateWrapper(Row.class).set(Row::getLabel,"lambda").eq("id",1).jdbcSql().sql.contains("SET LaBeL="));
+        assertTrue(DB.pojo.updateWrapper(ExplicitRow.class).set(new ExplicitRow()).jdbcSql().sql.contains("SET `LaBeL`="));
+        assertTrue(DB.pojo.updateWrapper(ExplicitRow.class).set(ExplicitRow::getLabel,"lambda").eq("id",1).jdbcSql().sql.contains("SET `LaBeL`="));
+        DB.pojo.updateWrapper(Row.class).set(new Row()).eq("id",1).execute();
+        assertEquals("bean",DB.jdbc.selectWrapper("SELECT LaBeL FROM "+TABLE).queryStr());
+    }
+    @Test void nativeNameConversionDoesNotSilentlyDropUppercaseInput() {
+        DbConvertUtil.defaultNameConvert=new NameConvertNative();
+        DB.table.updateWrapper(TABLE).set("LABEL","new").set("UPDATED_BY",8).eq("id",1).execute();
+        assertEquals("new",DB.table.selectWrapper(TABLE).select("\"LaBeL\"").like("LABEL","ne").queryStr());
+    }
+    static class Capture implements DbOption,WriteValidationPoint {
+        FieldContext context;
+        public void validateWrite(FieldContext context) {this.context=context;}
+    }
+    @Test void pluginSnapshotsExposeOnlyNormalizedKeys() {
+        Capture capture=new Capture();
+        DB.table.updateWrapper(TABLE).set("\"LaBeL\"","captured").eq("ID",1)
+                .options(DbOptions.resolve(DbOperation.UPDATE,capture)).execute();
+        assertEquals(Collections.singleton("label"),capture.context.getInputValues().keySet());
+        assertEquals(Collections.singleton("label"),capture.context.getWriteValues().keySet());
+        assertEquals(FieldSource.EXPLICIT,capture.context.getInputSources().get("label"));
+    }
+    @Test void batchQuotedAliasesUseTheSameValidationAndAuditRules() {
+        DefaultPlugins.register(TenantPlugin.of(c->new TenantPlugin.Rule("\"tenant_id\"",1)));
+        DefaultPlugins.register(AuditFieldPlugin.of(c->new AuditFieldPlugin.Rule(Collections.emptyMap(),Collections.singletonMap("`UPDATED_BY`",11))));
+        DB.table.updateWrapper(TABLE).batch(Collections.singletonList(new JSONMap().set("`id`",1).set("\"LaBeL\"","batch")));
+        assertEquals(1,number("tenant_id"));assertEquals(11,number("updated_by"));
+        assertThrows(RuntimeException.class,()->DB.table.updateWrapper(TABLE).batch(Collections.singletonList(
+                new JSONMap().set("ID",1).set("`tenant_id`",2).set("LABEL","bad"))));
+        assertEquals(1,number("tenant_id"));
+    }
+}

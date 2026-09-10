@@ -28,7 +28,7 @@ public abstract class APojoQuery<ME extends APojoQuery, T, PM extends AQuery>
     protected void wrapQuery(List<Field> fields, T bean) {
         fields.forEach(field -> {
             Object value = FieldReflections.getValue(bean, field);
-            final String columnName = PojoCache.getDbName(field);
+            final String columnName = PojoCache.getDbName(getTableName(),field);
             if (this.queryIgnore.apply(columnName, value)) {
                 return;
             }

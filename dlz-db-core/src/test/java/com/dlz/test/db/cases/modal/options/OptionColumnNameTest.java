@@ -78,10 +78,10 @@ class OptionColumnNameTest extends BaseDBTest {
         assertEquals(Collections.singleton("order_id"), condition.getEqualityColumns());
     }
 
-    @Test void quotedIdentifiersAreNotFoldedIntoOrdinaryColumnNames() {
+    @Test void quotedIdentifiersShareTheNormalizedComparisonName() {
         Condition condition = Condition.where();
         condition.addChildren(new Condition((String)null).setRunSql("\"DELETED\" = 1"));
-        assertEquals(Collections.singleton("\"DELETED\""), condition.getColumns());
+        assertEquals(Collections.singleton("deleted"), condition.getColumns());
         assertTrue(condition.getEqualityColumns().isEmpty());
     }
 }

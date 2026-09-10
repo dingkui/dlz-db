@@ -102,6 +102,7 @@ public class DbConvertUtil {
         if(beanKey==null || beanKey.isEmpty()){
             return beanKey;
         }
+        if (beanKey.indexOf('"')>=0 || beanKey.indexOf('`')>=0) return beanKey;
         return SqlRunThreadHolder.getNameConvertor(defaultNameConvert).toDbName(beanKey);
     }
 
@@ -176,6 +177,11 @@ public class DbConvertUtil {
     }
 
     private static int readIdentifier(String value, int index) {
+        if (index < value.length() && (value.charAt(index)=='"' || value.charAt(index)=='`')) {
+            char quote=value.charAt(index);
+            int end=readIdentifier(value,index+1);
+            return end>index+1 && end<value.length() && value.charAt(end)==quote ? end+1 : -1;
+        }
         if (index >= value.length() || !(Character.isLetter(value.charAt(index)) || value.charAt(index) == '_')) return -1;
         index++;
         while (index < value.length() && (Character.isLetterOrDigit(value.charAt(index)) || value.charAt(index) == '_')) index++;

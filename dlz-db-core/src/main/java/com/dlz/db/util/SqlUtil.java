@@ -226,7 +226,7 @@ public class SqlUtil {
             sqlItem.setSqlRun(sqlDeal);
             return sqlDeal;
         }
-        final VAL<String, JSONMap> pageSql = pageSql(sqlDeal, page);
+        final VAL<String, JSONMap> pageSql = pageSql(sqlDeal, page, paraMap instanceof AParaTable ? ((AParaTable<?>)paraMap).getTableName() : null);
         paraMap.addParas(pageSql.v2);
         return pageSql.v1;
     }
@@ -236,8 +236,8 @@ public class SqlUtil {
      *
      * @throws Exception
      */
-    private static VAL<String, JSONMap> pageSql(String sql, Page page) {
-        String _orderBy = page.getSortSql();
+    private static VAL<String, JSONMap> pageSql(String sql, Page page, String tableName) {
+        String _orderBy = page.getSortSql(tableName);
         Long _begin;
         Long _end;
         Long _pageSize = page.getSize();
@@ -282,7 +282,7 @@ public class SqlUtil {
         if (page == null) {
             return JdbcItem.of(sqlDeal, paras);
         }
-        final VAL<String, JSONMap> pageSql = pageSql(sqlDeal, page);
+        final VAL<String, JSONMap> pageSql = pageSql(sqlDeal, page, null);
         JdbcItem jdbcItem = dealToJdbcSql(pageSql.v1, pageSql.v2);
         Object[] jdbcPara = new Object[jdbcItem.paras.length + paras.length];
         for (int i = 0; i < paras.length; i++) {

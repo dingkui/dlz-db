@@ -21,7 +21,7 @@ public interface LogicDeletePlugin extends DbOptionPlugin {
         private final String column;
         private final Object normalValue, deletedValue;
         public Rule(String column,Object normalValue,Object deletedValue) {
-            this.column=DbConvertUtil.validateDbName(DbConvertUtil.toDbName(column),"逻辑删除列");
+            this.column=DbConvertUtil.validateDbName(column,"逻辑删除列");
             if (Objects.deepEquals(normalValue,deletedValue)) throw new IllegalArgumentException("正常与删除标记不能相同");
             this.normalValue=normalValue;this.deletedValue=deletedValue;
         }

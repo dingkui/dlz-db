@@ -33,11 +33,11 @@ public class LogicDeleteOption implements DbOption, WherePoint, InsertFieldPoint
     private LogicDeletePlugin.Rule rule(CrudContext context) {
         return context.once(this,()->{
             LogicDeletePlugin.Rule rule=plugin == null
-                    ? context.hasColumn(dbColumnName) ? new LogicDeletePlugin.Rule(dbColumnName,0,1) : null
+                    ? context.hasColumn(dbColumnName) ? new LogicDeletePlugin.Rule(PojoCache.metadataColumn(context.getTableName(),dbColumnName),0,1) : null
                     : plugin.rule(context);
             if (rule != null && !context.hasColumn(rule.getColumn()))
                 throw new DbParameterException("逻辑删除列不存在："+context.getTableName()+"."+rule.getColumn());
-            return rule;
+            return rule==null ? null : new LogicDeletePlugin.Rule(PojoCache.resolveColumn(context.getTableName(),rule.getColumn()),rule.getNormalValue(),rule.getDeletedValue());
         });
     }
 
@@ -48,7 +48,7 @@ public class LogicDeleteOption implements DbOption, WherePoint, InsertFieldPoint
         if (deleted != null && deleted.chooseDeletedData(context)==DeletedDataMode.INCLUDE) return null;
         DeleteModePoint mode=context.getOptions().getPointBindings().single(DeleteModePoint.class);
         if (mode != null && mode.chooseDeleteMode(context)==DeleteMode.PHYSICAL) return null;
-        if (context.getWhereColumns().contains(rule.getColumn().toLowerCase(Locale.ROOT))) return null;
+        if (context.getWhereColumns().contains(ColumnNames.normalize(rule.getColumn()))) return null;
         if (rule.getNormalValue()==null) return SqlFragment.trusted(rule.getColumn()+" IS NULL");
         return SqlFragment.of(rule.getColumn()+" = #{logicDeleteValue}",new JSONMap().set("logicDeleteValue",
                 DbConvertUtil.getVal4Db(context.getTableName(),rule.getColumn(),rule.getNormalValue())));

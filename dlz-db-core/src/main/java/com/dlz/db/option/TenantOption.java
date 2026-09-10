@@ -1,5 +1,6 @@
 package com.dlz.db.option;
 
+import com.dlz.db.internal.holder.PojoCache;
 import com.dlz.db.internal.util.ColumnNames;
 import com.dlz.db.exception.DbParameterException;
 import com.dlz.db.option.point.*;
@@ -25,7 +26,7 @@ public final class TenantOption implements DbOption, WherePoint, InsertFieldPoin
                 if (rule.getTenantId()==null) throw new DbParameterException("当前租户身份不能为空");
                 literal(rule.getTenantId());
             }
-            return rule;
+            return rule==null ? null : new TenantPlugin.Rule(PojoCache.resolveColumn(context.getTableName(),rule.getColumn()),rule.getTenantId());
         });
     }
     private Object trusted(CrudContext context,TenantPlugin.Rule rule) {

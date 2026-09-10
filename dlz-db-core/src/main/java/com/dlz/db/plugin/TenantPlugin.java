@@ -19,7 +19,7 @@ public interface TenantPlugin extends DbOptionPlugin {
         private final String column;
         private final Object tenantId;
         public Rule(String column,Object tenantId) {
-            this.column=DbConvertUtil.validateDbName(DbConvertUtil.toDbName(column),"租户列");
+            this.column=DbConvertUtil.validateDbName(column,"租户列");
             this.tenantId=tenantId;
         }
         public String getColumn() { return column; }

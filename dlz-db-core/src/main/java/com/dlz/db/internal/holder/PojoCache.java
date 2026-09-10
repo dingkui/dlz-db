@@ -1,5 +1,6 @@
 package com.dlz.db.internal.holder;
 
+import com.dlz.db.internal.util.ColumnNames;
 import com.dlz.caller.DlzCaller;
 import com.dlz.db.core.anno.Schema;
 import com.dlz.db.core.anno.SchemaField;
@@ -101,14 +102,8 @@ public class PojoCache {
             boolean exists = ownExist != null ? ownExist
                     : ValUtil.toBoolean(AnnoProxies.MybatisPlusTableField.exist(field), true);
             if (!exists) return "";
-            TableId id = field.getAnnotation(TableId.class);
-            String columnName = id == null ? AnnoProxies.MybatisPlusIdType.value(field) : id.value();
-            if (StringUtils.isEmpty(columnName)) {
-                columnName = TableFieldMeta.value(field);
-                if (columnName == null) columnName = AnnoProxies.MybatisPlusTableField.value(field);
-            }
-            if (StringUtils.isEmpty(columnName)) columnName = field.getName();
-            columnName = getDbName(columnName);
+            String columnName = explicitColumn(field);
+            if (columnName == null) columnName = getDbName(field.getName());
             if (log.isDebugEnabled()) {
                 log.debug("字段：{} 对应数据库字段：{}", field.getDeclaringClass().getName() + "." + field.getName(), columnName);
             }
@@ -128,7 +123,7 @@ public class PojoCache {
         if (map == null) {
             return false;
         }
-        return map.containsKey(DbConvertUtil.toDbName(columnName.replaceAll("`", "")));
+        return map.containsKey(ColumnNames.normalize(resolveColumn(tableName,columnName)));
     }
     /**
      * 判断字段是否存在
@@ -142,7 +137,7 @@ public class PojoCache {
         if (map == null) {
             return null;
         }
-        return map.get(columnName.replaceAll("`", ""));
+        return map.get(ColumnNames.normalize(resolveColumn(tableName,columnName)));
     }
 
 
@@ -151,6 +146,30 @@ public class PojoCache {
      *
      * @param field
      */
+    /** 显式数据库字段保留输入字符；只有未命中数据库名称时才尝试 Bean 命名映射。 */
+    public static String resolveColumn(String tableName,String name) {
+        Map<String,Integer> columns=getTableColumnsInfo(tableName);
+        return columns!=null && columns.containsKey(ColumnNames.normalize(name)) ? name : DbConvertUtil.toDbName(name);
+    }
+    /** 无显式 SQL 名称时，使用元数据的实际列名。 */
+    public static String metadataColumn(String tableName,String name) {
+        String resolved=resolveColumn(tableName,name);
+        com.dlz.db.internal.bean.ColumnInfo column=getTableInfo(tableName).getColumnByDbName(resolved);
+        return column==null ? resolved : column.getDbName();
+    }
+    public static String getDbName(String tableName,Field field) {
+        String name=getDbName(field);
+        return explicitColumn(field)==null ? metadataColumn(tableName,name) : name;
+    }
+    private static String explicitColumn(Field field) {
+        TableId id=field.getAnnotation(TableId.class);
+        String name=id==null ? AnnoProxies.MybatisPlusIdType.value(field) : id.value();
+        if (StringUtils.isEmpty(name)) {
+            name=TableFieldMeta.value(field);
+            if (StringUtils.isEmpty(name)) name=AnnoProxies.MybatisPlusTableField.value(field);
+        }
+        return StringUtils.isEmpty(name) ? null : name;
+    }
     public static String getDbName(String field) {
         return DbConvertUtil.toDbName(field);
     }
@@ -285,14 +304,14 @@ public class PojoCache {
     }
     /**
      * （带缓存）取得数据库表字段信息。
-     * 兼容旧 API：key 为数据库列名，value 为 JDBC 类型。
+     * key 为去引号后的小写列名，value 为 JDBC 类型；实际列名由 TableInfo 保存。
      *
      * @param tableName 表名
      */
     public static HashMap<String, Integer> getTableColumnsInfo(String tableName) {
         final MetadataKey cacheKey = metadataKey(tableName, null, null);
         return cached(tableColumnsInfoCache, cacheKey, () ->
-                DBHolder.getSqlExecutor().getTableColumnsInfo(tableName)
+                new HashMap<>(ColumnNames.normalized(DBHolder.getSqlExecutor().getTableColumnsInfo(tableName)))
         );
     }
 
@@ -320,7 +339,7 @@ public class PojoCache {
             return FieldReflections.getFields(beanClass).stream()
                     .filter(field -> {
                         String column = getDbName(field);
-                        return !column.isEmpty() && (tableColumnsInfo.containsKey(column)
+                        return !column.isEmpty() && (tableColumnsInfo.containsKey(ColumnNames.normalize(column))
                                 || tableColumnsInfo.containsKey(column.toLowerCase(java.util.Locale.ROOT)));
                     })
                     .collect(Collectors.toList());
@@ -417,7 +436,7 @@ public class PojoCache {
                 return null;
             }
             for (Field f : fields) {
-                if (logicDeleteFileName.equalsIgnoreCase(getDbName(f))) {
+                if (ColumnNames.same(logicDeleteFileName,getDbName(f))) {
                     return f;
                 }
             }
@@ -432,6 +451,9 @@ public class PojoCache {
      * @param column
      * @param <T>
      */
+    public static <T> String fnName(String tableName,DlzFn<T,?> column) {
+        return tableName==null ? fnName(column) : getDbName(tableName,FieldReflections.getFn(column).v2);
+    }
     public static <T> String fnName(DlzFn<T, ?> column) {
         return getDbName(FieldReflections.getFn(column).v2);
     }

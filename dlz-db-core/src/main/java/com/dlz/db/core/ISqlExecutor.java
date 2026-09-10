@@ -1,5 +1,6 @@
 package com.dlz.db.core;
 
+import com.dlz.db.internal.util.ColumnNames;
 import com.dlz.db.internal.anno.ConnectionSupplier;
 import com.dlz.db.internal.anno.SqlAction;
 import com.dlz.db.exception.DbException;
@@ -17,7 +18,7 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
+
 
 /**
  * SQL 执行器抽象：DLZ-DB 核心对 JDBC 操作的顶层接口。
@@ -132,17 +133,14 @@ public interface ISqlExecutor {
                 int count = md.getColumnCount();
                 for (int i = 1; i <= count; i++) {
                     // getColumnLabel 优先返回 AS 别名，无别名时返回列名
-                    // toUpperCase 统一处理不同数据库的大小写差异：
-                    // - Oracle: 默认返回大写
-                    // - PostgreSQL: 默认返回小写
-                    // - MySQL: 保持原始大小写
+                    // 类型索引统一使用匹配名；TableInfo 单独保留实际列名。
                     String columnName = md.getColumnLabel(i);
                     if (columnName == null || columnName.isEmpty()) {
                         // 兜底：如果 getColumnLabel 返回空，使用 getColumnName
                         columnName = md.getColumnName(i);
                     }
-                    infos.put(columnName.toLowerCase(Locale.ROOT), md.getColumnType(i));
-                    infos.put(columnName, md.getColumnType(i));
+                    infos.put(ColumnNames.normalize(columnName), md.getColumnType(i));
+
                 }
                 return infos;
             }

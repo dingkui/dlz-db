@@ -64,7 +64,7 @@ public class PojoUpdate<T> extends APojoQuery<PojoUpdate<T>, T, TableUpdate> imp
     @Override
     protected void wrapValues(List<Field> fields, T bean) {
         for (Field field : fields) {
-            getPm().set(PojoCache.getDbName(field), FieldReflections.getValue(bean, field));
+            getPm().set(PojoCache.getDbName(getTableName(),field), FieldReflections.getValue(bean, field));
         }
     }
 
@@ -138,7 +138,7 @@ public class PojoUpdate<T> extends APojoQuery<PojoUpdate<T>, T, TableUpdate> imp
         List<Map<String,Object>> rows = new java.util.ArrayList<>();
         for (T bean : valueBeans) {
             Map<String,Object> row = new LinkedHashMap<>();
-            for (Field field : fields) row.put(PojoCache.getDbName(field),FieldReflections.getValue(bean,field));
+            for (Field field : fields) row.put(PojoCache.getDbName(getTableName(),field),FieldReflections.getValue(bean,field));
             rows.add(row);
         }
         return BatchWriteSupport.execute(getPm(),com.dlz.db.option.DbOperation.UPDATE,

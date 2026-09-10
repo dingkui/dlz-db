@@ -62,7 +62,7 @@ class OptionWriteColumnTest extends BaseDBTest {
     @Test void mixedCaseSetRetainsFirstPositionAndLastNullWins() {
         TableUpdate update=DB.table.updateWrapper(TABLE).set("LABEL","first").set("UPDATED_BY",8)
                 .set("label","sql:LABEL").eq("id",1);
-        assertTrue(update.jdbcSql().sql.contains("SET LABEL=LABEL,UPDATED_BY="),update.jdbcSql().sql);
+        assertTrue(update.jdbcSql().sql.contains("SET label=LABEL,UPDATED_BY="),update.jdbcSql().sql);
         update.execute();
         assertEquals("original",DB.jdbc.selectWrapper("SELECT LABEL FROM "+TABLE+" WHERE id=1").queryStr());
         update.set("label",null).execute();

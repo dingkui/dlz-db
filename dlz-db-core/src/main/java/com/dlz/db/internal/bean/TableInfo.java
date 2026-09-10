@@ -1,5 +1,6 @@
 package com.dlz.db.internal.bean;
 
+import com.dlz.db.internal.util.ColumnNames;
 import com.dlz.db.util.DbConvertUtil;
 import com.dlz.kit.exception.SystemException;
 import lombok.Getter;
@@ -33,12 +34,12 @@ public class TableInfo {
 
     public ColumnInfo getColumnByFieldName(String fieldName) {
         initIndexes();
-        return columnsByFieldName.get(fieldName);
+        return columnsByFieldName.get(ColumnNames.normalize(fieldName));
     }
 
     public ColumnInfo getColumnByDbName(String dbName) {
         initIndexes();
-        return columnsByDbName.get(dbName);
+        return columnsByDbName.get(ColumnNames.normalize(dbName));
     }
 
     public List<ColumnInfo> getPrimaryKeyColumns() {
@@ -48,7 +49,7 @@ public class TableInfo {
         initIndexes();
         List<ColumnInfo> result = new ArrayList<>(primaryKeys.size());
         for (String primaryKey : primaryKeys) {
-            ColumnInfo column = columnsByDbName.get(primaryKey);
+            ColumnInfo column = columnsByDbName.get(ColumnNames.normalize(primaryKey));
             if (column == null) {
                 column = columnsByDbName.get(primaryKey.toLowerCase(Locale.ROOT));
             }
@@ -117,11 +118,11 @@ public class TableInfo {
                         column.setFieldName(DbConvertUtil.toFieldName(dbName));
                     }
                     if (column.getFieldName() != null) {
-                        byField.put(column.getFieldName(), column);
+                        byField.put(ColumnNames.normalize(column.getFieldName()), column);
                     }
                     if (dbName != null) {
-                        byDb.put(dbName, column);
-                        byDb.putIfAbsent(dbName.toLowerCase(Locale.ROOT), column);
+                        byDb.put(ColumnNames.normalize(dbName), column);
+
                     }
                 }
             }

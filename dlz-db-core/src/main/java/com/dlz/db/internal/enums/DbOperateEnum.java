@@ -5,7 +5,7 @@ import com.dlz.db.internal.holder.PojoCache;
 import com.dlz.db.util.DbConvertUtil;
 import com.dlz.db.util.SqlUtil;
 import com.dlz.kit.exception.SystemException;
-import com.dlz.kit.exception.ValidateException;
+
 import com.dlz.kit.fn.DlzFn;
 import com.dlz.kit.util.ValUtil;
 import lombok.AllArgsConstructor;
@@ -32,29 +32,28 @@ public enum DbOperateEnum {
     notBetween("#n NOT BETWEEN #{#k1} AND #{#k2}");//BETWEEN 值1 AND 值2
     public final String _sql;
     private final static Pattern patternKey = Pattern.compile("#k");
-    private final static Pattern patternColumnName = Pattern.compile("#n");
 
-    private final static Pattern COLUMN_NAME_PATTERN = Pattern.compile("^[a-zA-Z0-9_.]+$");
-    private String mkSql(String dbn, String key) {
-        if (!COLUMN_NAME_PATTERN.matcher(dbn).matches()) {
-            throw new ValidateException("非法列名: " + dbn);
-        }
-        final String dbnSql = patternColumnName.matcher(this._sql).replaceAll(DbConvertUtil.toDbName(dbn));
+
+
+    private String mkSql(String dbn, String key, String tableName) {
+        String name=tableName==null ? DbConvertUtil.toDbName(dbn) : PojoCache.resolveColumn(tableName,dbn);
+        DbConvertUtil.validateDbName(name,"列名");
+        final String dbnSql = this._sql.replace("#n",name);
         return key == null ? dbnSql : patternKey.matcher(dbnSql).replaceAll(key);
     }
 
     private Condition paraZero(String dbn,String tableName) {
         Condition condition = new Condition(tableName);
-        condition.setRunSql(mkSql(dbn, null));
+        condition.setRunSql(mkSql(dbn, null, tableName));
         return condition;
     }
 
     private Condition paraOne(String dbn, Object value, String tableName) {
         String key = KeyUtil.getKeyName(this + "_");
         Condition condition = new Condition(tableName);
-        condition.addPara(key, tableName==null?value:DbConvertUtil.getVal4Db(tableName, dbn, value));
-        condition.setRunSql(mkSql(dbn, key));
-        if (this==eq && value!=null) condition.equalityColumn(DbConvertUtil.toDbName(dbn));
+        condition.addPara(key, tableName==null || this==like || this==notLike || this==likeLeft || this==likeRight?value:DbConvertUtil.getVal4Db(tableName, dbn, value));
+        condition.setRunSql(mkSql(dbn, key, tableName));
+        if (this==eq && value!=null) condition.equalityColumn(tableName==null ? DbConvertUtil.toDbName(dbn) : PojoCache.resolveColumn(tableName,dbn));
         return condition;
     }
 
@@ -69,14 +68,14 @@ public enum DbOperateEnum {
         String key2 = key + "2";
         condition.addPara(key1, tableName==null?array[0]:DbConvertUtil.getVal4Db(tableName, dbn, array[0]));
         condition.addPara(key2, tableName==null?array[1]:DbConvertUtil.getVal4Db(tableName, dbn, array[1]));
-        condition.setRunSql(mkSql(dbn, key));
+        condition.setRunSql(mkSql(dbn, key, tableName));
         return condition;
     }
 
     private Condition paraIn(String dbn, Object value,String tableName) {
         String key = KeyUtil.getKeyName(this + "_");
         Condition condition = new Condition(tableName);
-        condition.setRunSql(mkSql(dbn, key));
+        condition.setRunSql(mkSql(dbn, key, tableName));
         if (value instanceof String) {
             String v = (String) value;
             if (v.startsWith("sql:")) {
@@ -90,18 +89,18 @@ public enum DbOperateEnum {
 
 
     public <T> Condition mk(DlzFn<T, ?> dbn, Object value, String tableName) {
-        return mk(PojoCache.fnName(dbn), value, tableName);
+        return mk(PojoCache.fnName(tableName,dbn), value, tableName);
     }
 
     public Condition mk(String dbn, Object value, String tableName) {
         switch (this) {
             case like:
             case notLike:
-                return paraOne(dbn, "%" + value + "%", null);
+                return paraOne(dbn, "%" + value + "%", tableName);
             case likeLeft:
-                return paraOne(dbn, "%" + value, null);
+                return paraOne(dbn, "%" + value, tableName);
             case likeRight:
-                return paraOne(dbn, value + "%", null);
+                return paraOne(dbn, value + "%", tableName);
 
             case between:
             case notBetween:

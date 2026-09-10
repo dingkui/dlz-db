@@ -30,7 +30,7 @@ public final class OptimisticLockOption implements DbOption, InsertFieldPoint, U
             if (rule==null) return null;
             if (context.isBatch() || context.getOperation()==DbOperation.DELETE)
                 throw new DbParameterException("乐观锁首版不支持批量写入及删除，请在规则中明确操作范围");
-            String column=rule.getColumn();
+            String column=PojoCache.resolveColumn(context.getTableName(),rule.getColumn());
             if (!context.hasColumn(column)) throw new DbParameterException("版本列不存在："+column);
             String inputColumn=ColumnNames.key(context.getInputValues(),column);
             Object input=context.getInputValues().get(inputColumn);
@@ -47,7 +47,7 @@ public final class OptimisticLockOption implements DbOption, InsertFieldPoint, U
             }
             List<String> keys=PojoCache.getTableInfo(context.getTableName()).getPrimaryKeys();
             if (keys==null || keys.size()!=1
-                    || !context.getEqualityColumns().contains(keys.get(0).toLowerCase(Locale.ROOT)))
+                    || !context.getEqualityColumns().contains(ColumnNames.normalize(keys.get(0))))
                 throw new DbParameterException("乐观锁更新必须使用单主键等值定位");
             Object expected=rule.getExpectedVersion()==null ? input : rule.getExpectedVersion();
             long old=version(context,column,expected,true);
@@ -62,7 +62,7 @@ public final class OptimisticLockOption implements DbOption, InsertFieldPoint, U
         if (!(input instanceof Byte || input instanceof Short || input instanceof Integer || input instanceof Long))
             throw new DbParameterException("版本必须是 Byte、Short、Integer 或 Long 类型的整数");
         long value=((Number)input).longValue();
-        Integer type=PojoCache.getTableColumnsInfo(context.getTableName()).get(column);
+        Integer type=PojoCache.getTableColumnType(context.getTableName(),column);
         long maximum;
         if (type!=null && type==Types.TINYINT) maximum=Byte.MAX_VALUE;
         else if (type!=null && type==Types.SMALLINT) maximum=Short.MAX_VALUE;

@@ -4,6 +4,7 @@ import com.dlz.db.core.anno.Schema;
 import com.dlz.db.core.anno.SchemaField;
 import com.dlz.db.internal.inf.IChained;
 import com.dlz.db.util.DbConvertUtil;
+import com.dlz.db.internal.holder.PojoCache;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -28,7 +29,9 @@ public class Sort<T extends Sort> implements Serializable, IChained<T> {
     public Sort(List<Order> orders){
         this.orders.addAll(orders);
     }
-    public String getSortSql() {
+    public String getSortSql() {return getSortSql(null);}
+    /** 结构化查询按表元数据解析；原生 SQL 保留原命名转换入口。 */
+    public String getSortSql(String tableName) {
         if (orders == null || orders.isEmpty()) {
             return null;
         }
@@ -36,7 +39,7 @@ public class Sort<T extends Sort> implements Serializable, IChained<T> {
                 .map(o -> {
                     final String column = o.getColumn();
                     DbConvertUtil.validateDbName(column,"排序字段");
-                    return DbConvertUtil.toDbNames(column) + (o.isAsc() ? " ASC" : " DESC");
+                    return (tableName==null ? DbConvertUtil.toDbName(column) : PojoCache.resolveColumn(tableName,column)) + (o.isAsc() ? " ASC" : " DESC");
                 })
                 .collect(Collectors.joining(","));
     }

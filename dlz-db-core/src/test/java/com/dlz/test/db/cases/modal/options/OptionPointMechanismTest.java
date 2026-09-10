@@ -64,7 +64,7 @@ public class OptionPointMechanismTest extends BaseDBTest {
         String sql = sqlOf(DB.table.selectWrapper("user"));
         assertTrue(sql.contains("status = '1'"), sql);
         // 拦截器供给与内置逻辑删除同时生效
-        assertTrue(sql.contains("deleted = '0'"), sql);
+        assertTrue(sql.contains("DELETED = '0'"), sql);
     }
 
     @Test

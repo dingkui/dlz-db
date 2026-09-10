@@ -48,11 +48,11 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
     }
 
     public TableUpdate set(String paraName, Object value) {
-        return setByDbName(PojoCache.getDbName(paraName), value);
+        return setByDbName(PojoCache.resolveColumn(getTableName(),paraName), value);
     }
 
     public <T> void set(DlzFn<T, ?> column, Object value) {
-        setByDbName(PojoCache.fnName(column), value);
+        setByDbName(PojoCache.fnName(getTableName(),column), value);
     }
 
     /**

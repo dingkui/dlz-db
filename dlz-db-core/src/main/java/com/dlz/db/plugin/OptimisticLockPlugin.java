@@ -22,7 +22,7 @@ public interface OptimisticLockPlugin extends DbOptionPlugin {
         public Rule(String column,Number initialVersion) {this(column,initialVersion,null);}
         /** expectedVersion 为 null 时从输入版本字段读取；不能从数据库读取最新版本替代旧版本。 */
         public Rule(String column,Number initialVersion,Number expectedVersion) {
-            this.column=DbConvertUtil.validateDbName(DbConvertUtil.toDbName(column),"版本列");
+            this.column=DbConvertUtil.validateDbName(column,"版本列");
             this.initialVersion=initialVersion;this.expectedVersion=expectedVersion;
         }
         public String getColumn() {return column;}
