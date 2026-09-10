@@ -36,4 +36,18 @@ class InLeadingZeroTest extends BaseDBTest {
         assertEquals("changed",DB.jdbc.selectWrapper("SELECT label FROM "+TABLE+" WHERE id=1").queryStr());
         assertEquals("other",DB.jdbc.selectWrapper("SELECT label FROM "+TABLE+" WHERE id=2").queryStr());
     }
+    @Test void repeatedQueriesDoNotEscapeTheCallerArrayAgain() {
+        DB.jdbc.execute("UPDATE "+TABLE+" SET label=? WHERE id=1","O'Reilly");
+        Object[] values={"O'Reilly"};
+        assertEquals(1,DB.table.selectWrapper(TABLE).in("label",values).queryList().size());
+        assertEquals(1,DB.table.selectWrapper(TABLE).in("label",values).queryList().size());
+        assertArrayEquals(new Object[]{"O'Reilly"},values);
+    }
+    @Test void stringArrayIsUnchangedAfterRepeatedFormatting() {
+        String[] values={"O'Reilly","001"};
+        String first=SqlUtil.getSqlInStr(values);
+        assertEquals("'O''Reilly','001'",first);
+        assertEquals(first,SqlUtil.getSqlInStr(values));
+        assertArrayEquals(new String[]{"O'Reilly","001"},values);
+    }
 }

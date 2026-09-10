@@ -442,7 +442,8 @@ public class SqlUtil {
             throw new SystemException("转换成in的参数只能是字符串或者列表，数组");
         }
 
-        Object[] o2 = (Object[]) o;
+        // 转义只处理副本，调用方可以重复使用同一参数数组。
+        Object[] o2 = ((Object[]) o).clone();
         for (int i = 0; i < o2.length; i++) {
             if (o2[i] instanceof Number) {
                 continue;
