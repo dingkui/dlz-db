@@ -2,7 +2,8 @@ package com.dlz.db.model;
 
 import com.dlz.db.internal.holder.PojoCache;
 import com.dlz.kit.fn.DlzFn;
-import lombok.AllArgsConstructor;
+import lombok.AccessLevel;
+import com.dlz.db.util.DbConvertUtil;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -19,7 +20,6 @@ import java.util.Arrays;
 @Getter
 @Setter
 @NoArgsConstructor
-@AllArgsConstructor
 public class Order implements Serializable {
     private static final long serialVersionUID = 1L;
 
@@ -31,6 +31,33 @@ public class Order implements Serializable {
      * 是否正序排列，默认 true
      */
     private boolean asc = true;
+    /** 保留 Lambda 来源，在结构化查询确定表之后解析默认元数据名称。 */
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private DlzFn<?, ?> field;
+
+    public Order(String column, boolean asc) {
+        this.column = column;
+        this.asc = asc;
+    }
+
+    /** 显式设置列名后，以调用者提供的名称为准。 */
+    public void setColumn(String column) {
+        this.column = column;
+        this.field = null;
+    }
+
+    String resolveColumn(String tableName) {
+        if (tableName != null && field != null) return PojoCache.fnName(tableName,field);
+        return tableName == null ? DbConvertUtil.toDbName(column) : PojoCache.resolveColumn(tableName,column);
+    }
+
+    private static <T> Order fieldOrder(DlzFn<T, ?> field, boolean asc) {
+        Order order = build(PojoCache.fnName(field),asc);
+        order.field = field;
+        return order;
+    }
+
     public static Order build(String column, boolean asc) {
         return new Order(column, asc);
     }
@@ -45,13 +72,13 @@ public class Order implements Serializable {
         return build(column, true);
     }
     public static <T> Order asc(DlzFn<T, ?> column) {
-        return build(PojoCache.fnName(column), true);
+        return fieldOrder(column, true);
     }
     public static Order desc(String column) {
         return build(column, false);
     }
     public static <T> Order desc(DlzFn<T, ?> column) {
-        return build(PojoCache.fnName(column), false);
+        return fieldOrder(column, false);
     }
     public static Order[] ascs(String... columns) {
         return Arrays.stream(columns).map(Order::asc).toArray(Order[]::new);

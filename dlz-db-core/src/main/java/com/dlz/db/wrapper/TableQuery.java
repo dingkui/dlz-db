@@ -39,7 +39,7 @@ public class TableQuery extends AQuery<TableQuery> implements ISqlPage<TableQuer
     @SuppressWarnings("unchecked")
     public <T> TableQuery select(DlzFn<T, ?>... columns) {
         if (columns.length > 0) {
-            this.columns = Arrays.stream(columns).map(PojoCache::fnName).collect(Collectors.joining(","));
+            this.columns = Arrays.stream(columns).map(column -> PojoCache.fnName(getTableName(),column)).collect(Collectors.joining(","));
         }
         return this;
     }

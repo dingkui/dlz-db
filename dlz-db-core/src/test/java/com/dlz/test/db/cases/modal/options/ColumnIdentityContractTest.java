@@ -82,6 +82,36 @@ class ColumnIdentityContractTest extends BaseDBTest {
         DB.pojo.updateWrapper(Row.class).set(new Row()).eq("id",1).execute();
         assertEquals("bean",DB.jdbc.selectWrapper("SELECT LaBeL FROM "+TABLE).queryStr());
     }
+    @Test void lambdaSelectAndSortUseMetadataWhileExplicitNamesRemainUnchanged() {
+        String sql=DB.pojo.selectWrapper(Row.class).select(Row::getLabel).eq(Row::getLabel,"old")
+                .sort(com.dlz.db.model.Order.asc(Row::getLabel)).jdbcSql().sql;
+        assertTrue(sql.contains("SELECT LaBeL FROM"),sql);
+        assertTrue(sql.contains("WHERE LaBeL ="),sql);
+        assertTrue(sql.contains("ORDER BY LaBeL ASC"),sql);
+        String explicit=DB.pojo.selectWrapper(ExplicitRow.class).select(ExplicitRow::getLabel)
+                .sort(com.dlz.db.model.Order.desc(ExplicitRow::getLabel)).jdbcSql().sql;
+        assertTrue(explicit.contains("SELECT `LaBeL` FROM"),explicit);
+        assertTrue(explicit.contains("ORDER BY `LaBeL` DESC"),explicit);
+        assertEquals("old",DB.pojo.selectWrapper(Row.class).select(Row::getLabel)
+                .sort(com.dlz.db.model.Order.asc(Row::getLabel)).queryStr());
+        String manual=DB.table.selectWrapper(TABLE).select("\"LABEL\"")
+                .sort(com.dlz.db.model.Order.asc("LABEL")).jdbcSql().sql;
+        assertTrue(manual.contains("SELECT \"LABEL\" FROM"),manual);
+        assertTrue(manual.contains("ORDER BY LABEL ASC"),manual);
+    }
+    @Test void lambdaOrderRetainsItsMappingAfterSerializationAndExplicitOverride() throws Exception {
+        com.dlz.db.model.Order order=com.dlz.db.model.Order.asc(Row::getLabel);
+        java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+        try(java.io.ObjectOutputStream output=new java.io.ObjectOutputStream(bytes)) {output.writeObject(order);}
+        try(java.io.ObjectInputStream input=new java.io.ObjectInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray()))) {
+            order=(com.dlz.db.model.Order)input.readObject();
+        }
+        com.dlz.db.model.Sort<?> sort=new com.dlz.db.model.Sort<>(order);
+        assertEquals(" ORDER BY LaBeL ASC",sort.getSortSql(TABLE));
+        assertEquals(" ORDER BY label ASC",sort.getSortSql());
+        order.setColumn("\"LABEL\"");
+        assertEquals(" ORDER BY \"LABEL\" ASC",sort.getSortSql(TABLE));
+    }
     @Test void nativeNameConversionDoesNotSilentlyDropUppercaseInput() {
         DbConvertUtil.defaultNameConvert=new NameConvertNative();
         DB.table.updateWrapper(TABLE).set("LABEL","new").set("UPDATED_BY",8).eq("id",1).execute();
