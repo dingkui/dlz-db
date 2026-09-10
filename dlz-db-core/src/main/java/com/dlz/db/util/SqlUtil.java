@@ -52,7 +52,7 @@ public class SqlUtil {
     /**
      * 是否数字
      */
-    private static final Pattern PATTERN_IS_NUM = Pattern.compile("^-?\\d+(\\.\\d+)?$");
+    private static final Pattern PATTERN_IS_NUM = Pattern.compile("^-?(?:0|[1-9]\\d*)(\\.\\d+)?$");
 
     /**
      * 转换mybatisSQl为jdbcSql
