@@ -88,6 +88,15 @@ public class ParaMap<ME extends ParaMap> implements Serializable , ISqlPara, ICh
         scopedParaKeys.clear();
     }
 
+    /** 原生 SQL 只清理分页绑定，保留调用者预先组装的条件绑定。 */
+    public void clearScopedParas(String prefix) {
+        scopedParaKeys.removeIf(key -> {
+            if (!key.startsWith(prefix)) return false;
+            para.remove(key);
+            return true;
+        });
+    }
+
     /** 条件绑定同名同值可共用，不同值必须由调用者改名。 */
     public void addConditionParas(Map<String, Object> values) {
         values.forEach((key, value) -> {

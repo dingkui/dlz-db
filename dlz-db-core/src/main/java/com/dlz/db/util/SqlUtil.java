@@ -148,6 +148,8 @@ public class SqlUtil {
         if (paraMap instanceof AParaTable) {
             paraMap.clearScopedParas();
             WrapperBuildUtil.buildSql((AParaTable) paraMap);
+        } else {
+            paraMap.clearScopedParas("_dlz_page_");
         }
         String sql = sqlItem.getSqlDeal();
         String sqlInput = sqlItem.getSqlKey();
@@ -204,7 +206,11 @@ public class SqlUtil {
      * @author dk 2015-04-09
      */
     private static String createSqlDeal(Map<String, Object> para, String sql) {
-        sql = SqlHolder.getSql(sql);
+        return expandSql(para, SqlHolder.getSql(sql));
+    }
+
+    /** 已解析的模板只做展开，不再次当作 SQL key 校验。 */
+    private static String expandSql(Map<String, Object> para, String sql) {
         sql = getConditionStr(sql, para);
         sql = replaceSql(sql, para, 0);
         sql = SqlText.compact(sql).trim();
@@ -229,7 +235,7 @@ public class SqlUtil {
             return sqlDeal;
         }
         final VAL<String, JSONMap> pageSql = pageSql(sqlDeal, page, paraMap instanceof AParaTable ? ((AParaTable<?>)paraMap).getTableName() : null);
-        paraMap.addParas(pageSql.v2);
+        paraMap.addScopedParas(pageSql.v2);
         return pageSql.v1;
     }
 
@@ -265,7 +271,12 @@ public class SqlUtil {
         p.put("_end", _end);
         p.put("_pageSize", _pageSize);
         p.put("_orderBy", _orderBy);
-        String sqlPage = createSqlDeal(p, "key.comm.pageSql");
+        p.put("_dlz_page_begin", _begin);
+        p.put("_dlz_page_end", _end);
+        p.put("_dlz_page_pageSize", _pageSize);
+        String sqlPage = expandSql(p, pageTemplate(SqlHolder.getSql("key.comm.pageSql")));
+        // 旧模板变量只在展开时使用，不进入业务参数表。
+        p.keySet().removeIf(key -> !key.startsWith("_dlz_page_"));
         return VAL.of(sqlPage, p);
     }
 
@@ -274,6 +285,21 @@ public class SqlUtil {
      *
      * @throws Exception
      */
+    private static String pageTemplate(String template) {
+        // 只改写分页模板自身的绑定，注入原查询后不再重命名业务参数。
+        Matcher matcher = PATTERN_PREPARE.matcher(SqlText.code(template, false));
+        StringBuilder sql = new StringBuilder();
+        int start = 0;
+        while (matcher.find()) {
+            String key = matcher.group(1);
+            if ("_begin".equals(key) || "_end".equals(key) || "_pageSize".equals(key)) {
+                sql.append(template, start, matcher.start()).append("#{_dlz_page").append(key).append('}');
+                start = matcher.end();
+            }
+        }
+        return sql.append(template.substring(start)).toString();
+    }
+
     public static JdbcItem getPageSql(ParaJdbc paraMap) {
         String sqlDeal = paraMap.getSqlItem().getSqlDeal();
         if (sqlDeal == null) {
