@@ -116,7 +116,18 @@ public class WrapperBuildUtil {
      *
      */
     public static void buildWhereColumns(TableQuery maker) {
-        maker.addScopedPara(MAKER_COLUMNS, maker.columns);
+        String columns = maker.columns;
+        Class<?> entity = maker.getEntityType();
+        // 显式投影优先；只有实体声明排除字段时才展开默认星号，构建结果不写回 Wrapper。
+        if ("*".equals(columns) && entity != null && FieldReflections.getFields(entity).stream()
+                .anyMatch(field -> Boolean.FALSE.equals(com.dlz.db.internal.anno.proxy.TableFieldMeta.select(field)))) {
+            columns = PojoCache.getBeanFields(entity).stream()
+                    .filter(field -> !Boolean.FALSE.equals(com.dlz.db.internal.anno.proxy.TableFieldMeta.select(field)))
+                    .map(field -> PojoCache.getDbName(maker.getTableName(), field))
+                    .collect(java.util.stream.Collectors.joining(","));
+            if (columns.isEmpty()) throw new DbParameterException("实体没有默认可查询字段，请显式指定 select 列");
+        }
+        maker.addScopedPara(MAKER_COLUMNS, columns);
     }
 
     private static DbOperation operation(AParaTable<?> maker) {
