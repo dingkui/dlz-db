@@ -9,7 +9,6 @@ import com.dlz.kit.json.JSONMap;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 public class Condition implements ICondAndOr<Condition>, ICondAddByKey<Condition>, ICondAddByFn<Condition>, Cloneable {
     String runSql;
@@ -56,15 +55,24 @@ public class Condition implements ICondAndOr<Condition>, ICondAddByKey<Condition
                 return;
             }
             String join = builder == DbBuildEnum.muOr ? "OR" : "AND";
-            String sub = children.stream()
-                    .map(item -> item.getRunsql(pm))
-                    .filter(item -> item != null && !item.isEmpty())
-                    .collect(Collectors.joining(" " + join + " "));
-            sub = sub.replaceAll(join + " AND", "AND").replaceAll(join + " OR", "OR");
-            if (children.size() > 1 && builder != DbBuildEnum.where) {
-                sub = "(" + sub + ")";
+            StringBuilder sub = new StringBuilder();
+            for (Condition child : children) {
+                String sql = child.getRunsql(pm);
+                if (sql == null || sql.isEmpty()) continue;
+                String connector = join;
+                // 旧前缀节点只决定本节点的连接词，不替换 SQL 内部文本。
+                if (child.builder == DbBuildEnum.ands || child.builder == DbBuildEnum.ors) {
+                    connector = child.builder == DbBuildEnum.ands ? "AND" : "OR";
+                    sql = sql.substring(connector.length() + 1);
+                }
+                if (sub.length() > 0) sub.append(' ').append(connector).append(' ');
+                sub.append(sql);
             }
-            runSql = builder.buildSql(sub);
+            String text = sub.toString();
+            if (!text.isEmpty() && children.size() > 1 && builder != DbBuildEnum.where) {
+                text = "(" + text + ")";
+            }
+            runSql = builder.buildSql(text);
             return;
         }
         bindParas(pm);
