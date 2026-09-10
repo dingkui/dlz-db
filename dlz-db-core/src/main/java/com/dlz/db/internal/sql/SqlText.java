@@ -30,6 +30,16 @@ public final class SqlText {
         return new String(code);
     }
 
+    /** 表达式不接受注释；语法区的 # 仅保留 #{name} 参数用途。 */
+    public static boolean hasExpressionComment(String sql) {
+        for (int i = 0; i < sql.length();) {
+            if (isComment(sql, i) || sql.charAt(i) == '#' && !sql.startsWith("#{", i)) return true;
+            int end = protectedEnd(sql, i, true);
+            i = end > i ? end : i + 1;
+        }
+        return false;
+    }
+
     private static boolean isComment(String sql, int i) {
         return sql.startsWith("--", i) || sql.startsWith("/*", i);
     }

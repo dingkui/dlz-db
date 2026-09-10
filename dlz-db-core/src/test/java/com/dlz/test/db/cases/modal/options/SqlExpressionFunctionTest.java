@@ -65,6 +65,22 @@ class SqlExpressionFunctionTest extends BaseDBTest {
         DB.pojo.updateWrapper(Row.class).setSql("label = upper(label)").eq("id",1).execute();
         assertEquals("OLD",label(1));
     }
+    @Test void commentsAreRejectedBeforeAnyRowIsWritten() {
+        DB.jdbc.execute("INSERT INTO "+TABLE+" VALUES(2,4,'other')");
+        for(String expression:Arrays.asList("UPPER(label) -- comment\n", "UPPER(/* comment */ label)",
+                "UPPER(label) # comment", "UPPER(label) /*! comment */", "/* only comment */")) {
+            assertThrows(RuntimeException.class,()->DB.table.updateWrapper(TABLE).set("label","sql:"+expression).eq("id",1).execute());
+            assertThrows(RuntimeException.class,()->DB.table.insertWrapper(TABLE).value("id",3).value("label","sql:"+expression).execute());
+        }
+        assertEquals("old",label(1));assertEquals("other",label(2));
+        assertEquals(2,DB.jdbc.selectWrapper("SELECT COUNT(*) FROM "+TABLE).queryLong());
+    }
+    @Test void commentSymbolsInsideLiteralsRemainData() {
+        DB.table.updateWrapper(TABLE).set("label","sql:COALESCE(NULL, 'a--b /*text*/ #text')").eq("id",1).execute();
+        assertEquals("a--b /*text*/ #text",label(1));
+        for(String expression:Arrays.asList("UPPER(#{name})", "$$-- /* #$$", "q'[-- /* #]'", "\"a--b\""))
+            assertEquals(expression,com.dlz.db.util.DbConvertUtil.requireSqlExpression(expression));
+    }
     @Test void emptyExpressionsAndMultipleStatementsAreRejected() {
         for(String expression:Arrays.asList("", "  ", "upper(label); DELETE FROM "+TABLE))
             assertThrows(RuntimeException.class,()->DB.table.updateWrapper(TABLE).set("label","sql:"+expression).eq("id",1).execute());

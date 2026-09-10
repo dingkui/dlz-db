@@ -137,6 +137,9 @@ public class DbConvertUtil {
         if (value == null || value.isEmpty() || SqlText.code(value,true).indexOf(';') >= 0) {
             throw new DbException("SQL表达式不合法: " + expression, 1002);
         }
+        if (SqlText.hasExpressionComment(value)) {
+            throw new DbException("SQL表达式不允许包含注释: " + expression, 1002);
+        }
         return value;
     }
 
