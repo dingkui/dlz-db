@@ -122,11 +122,13 @@ public class Condition implements ICondAndOr<Condition>, ICondAddByKey<Condition
         return this;
     }
     public Condition addPara(String key, Object value) {
+        ParaMap.checkUserPara(key);
         paras.put(key, value);
         return this;
     }
 
     public Condition addParas(JSONMap paras) {
+        paras.keySet().forEach(ParaMap::checkUserPara);
         this.paras.putAll(paras);
         return this;
     }

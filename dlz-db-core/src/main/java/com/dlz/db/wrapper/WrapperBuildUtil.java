@@ -50,17 +50,17 @@ import java.util.Map;
  */
 @Slf4j
 public class WrapperBuildUtil {
-    public static final String MAKER_SQL_INSERT = "INSERT INTO ${tableName}(${columns}) VALUES(${values})";
-    public static final String MAKER_SQL_DELETE = "DELETE FROM ${tableName} ${where}";
-    public static final String MAKER_SQL_UPDATE = "UPDATE ${tableName} SET ${sets} ${where}";
-    public static final String MAKER_SQL_SEARCH = "SELECT ${columns} FROM ${tableName} t ${where} ${otherwhere}";
+    public static final String MAKER_SQL_INSERT = "INSERT INTO ${_dlz_tableName}(${_dlz_columns}) VALUES(${_dlz_values})";
+    public static final String MAKER_SQL_DELETE = "DELETE FROM ${_dlz_tableName} ${_dlz_where}";
+    public static final String MAKER_SQL_UPDATE = "UPDATE ${_dlz_tableName} SET ${_dlz_sets} ${_dlz_where}";
+    public static final String MAKER_SQL_SEARCH = "SELECT ${_dlz_columns} FROM ${_dlz_tableName} t ${_dlz_where} ${_dlz_otherwhere}";
 
-    private static final String MAKER_TABLE_NAME = "tableName";
-    private static final String MAKER_COLUMNS = "columns";
-    private static final String MAKER_VALUES = "values";
-    private static final String MAKER_STR_SETS = "sets";
-    private static final String MAKER_WHERE = "where";
-    private static final String MAKER_OTHER_WHERE = "otherwhere";
+    private static final String MAKER_TABLE_NAME = "_dlz_tableName";
+    private static final String MAKER_COLUMNS = "_dlz_columns";
+    private static final String MAKER_VALUES = "_dlz_values";
+    private static final String MAKER_STR_SETS = "_dlz_sets";
+    private static final String MAKER_WHERE = "_dlz_where";
+    private static final String MAKER_OTHER_WHERE = "_dlz_otherwhere";
 
 
     private static String selectLockSql(SelectLockMode lockMode) {
@@ -84,7 +84,7 @@ public class WrapperBuildUtil {
 
     private static void buildSql(AParaTable maker, DbOptions effective) {
         maker.getSqlItem().setSqlKey(maker.getSql());
-        maker.addPara(MAKER_TABLE_NAME, maker.getTableName());
+        maker.addScopedPara(MAKER_TABLE_NAME, maker.getTableName());
         if (maker instanceof AQuery) {
             buildWhere((AQuery) maker, effective);
         }
@@ -96,7 +96,7 @@ public class WrapperBuildUtil {
             SelectLockMode lockMode = lockPoint == null ? SelectLockMode.NONE
                     : lockPoint.chooseSelectLock(new CrudContext(DbOperation.SELECT,
                             maker.getTableName(), maker.getEntityType(), effective));
-            maker.addPara(MAKER_OTHER_WHERE, selectLockSql(lockMode));
+            maker.addScopedPara(MAKER_OTHER_WHERE, selectLockSql(lockMode));
         }
 
         if (maker instanceof TableUpdate) {
@@ -116,7 +116,7 @@ public class WrapperBuildUtil {
      *
      */
     public static void buildWhereColumns(TableQuery maker) {
-        maker.addPara(MAKER_COLUMNS, maker.columns);
+        maker.addScopedPara(MAKER_COLUMNS, maker.columns);
     }
 
     private static DbOperation operation(AParaTable<?> maker) {
@@ -142,7 +142,7 @@ public class WrapperBuildUtil {
         if (!maker.isAllowFullQuery() && StringUtils.isEmpty(where)) {
             where = "WHERE false";
         }
-        maker.addPara(MAKER_WHERE, where);
+        maker.addScopedPara(MAKER_WHERE, where);
     }
 
     /**
@@ -175,7 +175,7 @@ public class WrapperBuildUtil {
         Condition condition = maker.where().clone();
         applyWherePoints(maker, condition, effective);
         ParaMap<?> params = new ParaMap<>();
-        params.addParas(maker.getPara());
+        maker.copyUserParasTo(params);
         String where = condition.getRunsql(params);
         where = SqlUtil.getConditionStr(where, params.getPara());
         where = SqlUtil.replaceSql(where, params.getPara(), 0);
@@ -225,14 +225,14 @@ public class WrapperBuildUtil {
                 sbValues.append(',');
             }
             sbColumns.append(paraName);
-            if (appendSql(sbValues, value, columnName)) continue;
-            maker.addPara(columnName, value == null
+            if (appendSql(sbValues, value, "_dlz_write_" + columnName)) continue;
+            maker.addScopedPara("_dlz_write_" + columnName, value == null
                     ? null
                     : DbConvertUtil.getVal4Db(tableName, columnName, value));
         }
-        maker.addPara(MAKER_COLUMNS, sbColumns.toString());
-        maker.addPara(MAKER_VALUES, sbValues.toString());
-        maker.addPara(MAKER_TABLE_NAME, tableName);
+        maker.addScopedPara(MAKER_COLUMNS, sbColumns.toString());
+        maker.addScopedPara(MAKER_VALUES, sbValues.toString());
+        maker.addScopedPara(MAKER_TABLE_NAME, tableName);
     }
 
     /**
@@ -331,10 +331,10 @@ public class WrapperBuildUtil {
             }
             sbSets.append(paraName);
             sbSets.append('=');
-            if (appendSql(sbSets, value, columnName)) continue;
-            maker.addPara(columnName, DbConvertUtil.getVal4Db(maker.getTableName(), columnName, value));
+            if (appendSql(sbSets, value, "_dlz_write_" + columnName)) continue;
+            maker.addScopedPara("_dlz_write_" + columnName, DbConvertUtil.getVal4Db(maker.getTableName(), columnName, value));
         }
-        maker.addPara(MAKER_STR_SETS, sbSets.toString());
+        maker.addScopedPara(MAKER_STR_SETS, sbSets.toString());
     }
 
     private static boolean appendSql(StringBuilder sbSets, Object value, String columnName) {

@@ -50,6 +50,7 @@ public enum DbBuildEnum {
     public Condition build(String tableName,String sql, JSONMap paras) {
         switch (this) {
             case sql:
+                if (paras != null) paras.keySet().forEach(ParaMap::checkUserPara);
                 if (StringUtils.isEmpty(sql)) {
                     return null;
                 }

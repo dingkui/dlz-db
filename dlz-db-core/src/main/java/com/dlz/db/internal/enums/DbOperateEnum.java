@@ -51,7 +51,7 @@ public enum DbOperateEnum {
     private Condition paraOne(String dbn, Object value, String tableName) {
         String key = KeyUtil.getKeyName(this + "_");
         Condition condition = new Condition(tableName);
-        condition.addPara(key, tableName==null || this==like || this==notLike || this==likeLeft || this==likeRight?value:DbConvertUtil.getVal4Db(tableName, dbn, value));
+        condition.addScopedPara(key, tableName==null || this==like || this==notLike || this==likeLeft || this==likeRight?value:DbConvertUtil.getVal4Db(tableName, dbn, value));
         condition.setRunSql(mkSql(dbn, key, tableName));
         if (this==eq && value!=null) condition.equalityColumn(tableName==null ? DbConvertUtil.toDbName(dbn) : PojoCache.resolveColumn(tableName,dbn));
         return condition;
@@ -66,8 +66,8 @@ public enum DbOperateEnum {
         Condition condition = new Condition(tableName);
         String key1 = key + "1";
         String key2 = key + "2";
-        condition.addPara(key1, tableName==null?array[0]:DbConvertUtil.getVal4Db(tableName, dbn, array[0]));
-        condition.addPara(key2, tableName==null?array[1]:DbConvertUtil.getVal4Db(tableName, dbn, array[1]));
+        condition.addScopedPara(key1, tableName==null?array[0]:DbConvertUtil.getVal4Db(tableName, dbn, array[0]));
+        condition.addScopedPara(key2, tableName==null?array[1]:DbConvertUtil.getVal4Db(tableName, dbn, array[1]));
         condition.setRunSql(mkSql(dbn, key, tableName));
         return condition;
     }
@@ -79,11 +79,11 @@ public enum DbOperateEnum {
         if (value instanceof String) {
             String v = (String) value;
             if (v.startsWith("sql:")) {
-                condition.addPara(key, v.substring(4));
+                condition.addScopedPara(key, v.substring(4));
                 return condition;
             }
         }
-        condition.addPara(key, SqlUtil.getSqlInStr(value));
+        condition.addScopedPara(key, SqlUtil.getSqlInStr(value));
         return condition;
     }
 

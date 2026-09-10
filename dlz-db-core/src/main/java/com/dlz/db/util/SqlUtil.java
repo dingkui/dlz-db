@@ -143,6 +143,7 @@ public class SqlUtil {
      * @author dk 2015-04-09
      */
     public static SqlItem dealParm(ParaMap paraMap, int dealType) {
+        paraMap.validateUserParas();
         SqlItem sqlItem = paraMap.getSqlItem();
         if (paraMap instanceof AParaTable) {
             paraMap.clearScopedParas();
@@ -216,6 +217,7 @@ public class SqlUtil {
      * @throws Exception
      */
     public static String getPageSql(ParaMap paraMap) {
+        paraMap.validateUserParas();
         SqlItem sqlItem = paraMap.getSqlItem();
         String sqlDeal = sqlItem.getSqlDeal();
         if (sqlDeal == null) {

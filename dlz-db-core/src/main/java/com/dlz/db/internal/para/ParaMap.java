@@ -45,7 +45,33 @@ public class ParaMap<ME extends ParaMap> implements Serializable , ISqlPara, ICh
         sqlItem.setSqlKey(sqlKey);
     }
 
-    /** 本次插件绑定独立登记，避免被后续业务参数覆盖。 */
+    /** 用户参数不可占用框架保留前缀；字段名本身不受此限制。 */
+    public static void checkUserPara(String key) {
+        if (key != null && key.regionMatches(true, 0, "_dlz_", 0, 5)) {
+            throw new DbParameterException("参数名不能使用框架保留前缀 _dlz_：" + key);
+        }
+    }
+
+    /** 同时检查直接放入参数 Map 的用户值，已登记的内部绑定除外。 */
+    public void validateUserParas() {
+        for (String key : para.keySet()) {
+            if (!scopedParaKeys.contains(key)) checkUserPara(key);
+        }
+    }
+
+    /** 改写或批量构建只复制业务参数，内部绑定在目标构造器中重新生成。 */
+    public void copyUserParasTo(ParaMap<?> target) {
+        validateUserParas();
+        para.forEach((key, value) -> {
+            if (!scopedParaKeys.contains(key)) target.addPara(key, value);
+        });
+    }
+
+    public void addScopedPara(String key, Object value) {
+        addScopedParas(java.util.Collections.singletonMap(key, value));
+    }
+
+    /** 本次内部绑定独立登记，避免被后续业务参数覆盖。 */
     public void addScopedParas(Map<String, Object> values) {
         for (String key : values.keySet()) {
             if (para.containsKey(key) && !scopedParaKeys.contains(key)) {
@@ -63,6 +89,7 @@ public class ParaMap<ME extends ParaMap> implements Serializable , ISqlPara, ICh
     }
 
     public ME addParas(Map<String, Object> map) {
+        map.keySet().forEach(ParaMap::checkUserPara);
         for (String key : scopedParaKeys) {
             if (map.containsKey(key)) throw new DbParameterException("参数与本次插件绑定键冲突：" + key);
         }
@@ -77,6 +104,7 @@ public class ParaMap<ME extends ParaMap> implements Serializable , ISqlPara, ICh
      * @param value
           */
     public ME addPara(String key, Object value) {
+        checkUserPara(key);
         if (scopedParaKeys.contains(key)) throw new DbParameterException("参数与本次插件绑定键冲突：" + key);
 		para.put(key, value);
         return (ME)me();

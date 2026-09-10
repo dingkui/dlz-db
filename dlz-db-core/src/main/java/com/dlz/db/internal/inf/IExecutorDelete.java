@@ -52,8 +52,8 @@ public interface IExecutorDelete<ME extends IExecutorDelete> extends IExecutorUD
                 .ignore((name,value)->false).set(marker.getFieldName(),marker.getValue())
                 .where(executor.where()).setAllowFullQuery(executor.isAllowFullQuery());
         update.setEntityType(entityType(executor));
-        if (executor instanceof TableDelete) update.getPara().putAll(((TableDelete)executor).getPara());
-        else if (executor instanceof AParaPojo) update.getPara().putAll(((AParaPojo<?,?>)executor).getPm().getPara());
+        if (executor instanceof TableDelete) ((TableDelete)executor).copyUserParasTo(update);
+        else if (executor instanceof AParaPojo) ((AParaPojo<?,?>)executor).getPm().copyUserParasTo(update);
         return DBHolder.rewriteDb(update,options,service->service.execute(update));
     }
 
