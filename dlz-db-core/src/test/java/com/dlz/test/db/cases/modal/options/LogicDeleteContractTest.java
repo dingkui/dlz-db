@@ -2,7 +2,6 @@ package com.dlz.test.db.cases.modal.options;
 
 import com.dlz.db.DB;
 import com.dlz.db.exception.DbParameterException;
-import com.dlz.db.interceptor.*;
 import com.dlz.db.option.*;
 import com.dlz.db.option.point.LogicDeleteValuePoint;
 import com.dlz.db.option.point.context.ValueContext;
@@ -32,17 +31,17 @@ class LogicDeleteContractTest extends BaseDBTest {
         assertEquals(1, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM option_delete_audit").queryLong());
     }
     @Test void missingColumnDoesNotTurnLogicalIntoPhysicalDelete() {
-        DefaultPlugins.register(new LogicDeleteInterceptor("missing_column"));
+        DefaultPlugins.register(DbOptionPlugin.of(new LogicDeleteOption("missing_column")));
         assertThrows(DbParameterException.class, () -> DB.table.deleteById("option_delete_audit", 1, DeleteOption.LOGIC));
         assertEquals(1, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM option_delete_audit").queryLong());
     }
     @Test void customValuePointSuppliesColumnAndMarker() {
-        DefaultPlugins.register(new LogicDeleteInterceptor("deleted"));
+        DefaultPlugins.register(DbOptionPlugin.of(new LogicDeleteOption("deleted")));
         DB.table.deleteById("option_delete_audit", 1, DeleteOption.LOGIC, new MarkerOption());
         assertEquals(9, DB.jdbc.selectWrapper("SELECT deleted FROM option_delete_audit WHERE id=1").queryLong());
     }
     @Test void nullMarkerFromDeletePointIsWrittenAsProvided() {
-        DefaultPlugins.register(new LogicDeleteInterceptor("deleted"));
+        DefaultPlugins.register(DbOptionPlugin.of(new LogicDeleteOption("deleted")));
         assertEquals(1, DB.table.deleteById("option_delete_audit", 1, DeleteOption.LOGIC,
                 new MarkerOption() {
                     @Override public Object provideLogicDeleteValue(ValueContext context) { return null; }
@@ -57,7 +56,7 @@ class LogicDeleteContractTest extends BaseDBTest {
     @Test void physicalAndUnspecifiedModesKeepTheirMeaning() {
         assertEquals(1, DB.table.deleteById("option_delete_audit", 1));
         DB.jdbc.execute("INSERT INTO option_delete_audit VALUES(1,0)");
-        DefaultPlugins.register(new LogicDeleteInterceptor("deleted"));
+        DefaultPlugins.register(DbOptionPlugin.of(new LogicDeleteOption("deleted")));
         assertEquals(1, DB.table.deleteById("option_delete_audit", 1, DeleteOption.PHYSICAL));
         assertEquals(0, DB.jdbc.selectWrapper("SELECT COUNT(*) FROM option_delete_audit").queryLong());
     }

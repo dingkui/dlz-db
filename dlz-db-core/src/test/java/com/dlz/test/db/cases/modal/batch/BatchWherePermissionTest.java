@@ -3,7 +3,6 @@ package com.dlz.test.db.cases.modal.batch;
 import com.dlz.db.DB;
 import com.dlz.db.core.anno.TableName;
 import com.dlz.db.exception.DbParameterException;
-import com.dlz.db.interceptor.*;
 import com.dlz.db.option.*;
 import com.dlz.db.option.point.WherePoint;
 import com.dlz.db.option.point.context.CrudContext;
@@ -65,7 +64,7 @@ class BatchWherePermissionTest extends BaseDBTest {
         assertEquals("changed", label(2));
     }
     @Test void batchUpdatesDoNotReviveLogicallyDeletedRows() {
-        DefaultPlugins.register(new LogicDeleteInterceptor("deleted"));
+        DefaultPlugins.register(DbOptionPlugin.of(new LogicDeleteOption("deleted")));
         DB.batch.update(TABLE, Collections.singletonList(row(3, 1))).throwIfFailed();
         assertEquals("deleted", label(3));
         assertEquals(1, DB.jdbc.selectWrapper("SELECT deleted FROM " + TABLE + " WHERE id=3").queryInt());

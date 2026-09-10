@@ -66,11 +66,11 @@ public class SegmentIdGeneratorTest extends BaseDBTest {
         int i = 20;
         AutoIdEntity autoIdEntity = new AutoIdEntity();
         autoIdEntity.setName("test");
-        long maxId1 = DB.pojo.save(autoIdEntity).getId();
+        long maxId1 = DB.pojo.insertOrUpdateById(autoIdEntity).getId();
         while (i-- > 0) {
             AutoIdEntity autoIdEntity2 = new AutoIdEntity();
             autoIdEntity2.setName("test");
-            long maxId2 = DB.pojo.save(autoIdEntity2).getId();
+            long maxId2 = DB.pojo.insertOrUpdateById(autoIdEntity2).getId();
             Assertions.assertEquals(maxId1 + 1, maxId2, "单次取号应连续递增");
             maxId1 = maxId2;
         }
@@ -80,7 +80,7 @@ public class SegmentIdGeneratorTest extends BaseDBTest {
     void testSingleIdGeneration3() {
         NoIdEntity autoIdEntity = new NoIdEntity();
         autoIdEntity.setName("test");
-        Assertions.assertThrowsExactly(DbParameterException.class, () -> DB.pojo.save(autoIdEntity));
+        Assertions.assertThrowsExactly(DbParameterException.class, () -> DB.pojo.insertOrUpdateById(autoIdEntity));
     }
 
     @Test

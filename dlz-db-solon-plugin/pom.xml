@@ -3,7 +3,7 @@
     <parent>
         <groupId>top.dlzio</groupId>
         <artifactId>dlz-db</artifactId>
-        <version>8.0.0</version>
+        <version>8.0.1</version>
     </parent>
     <name>dlz-db-solon-plugin</name>
 	<artifactId>dlz-db-solon-plugin</artifactId>

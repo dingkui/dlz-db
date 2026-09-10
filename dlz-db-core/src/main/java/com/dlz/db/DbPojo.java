@@ -84,11 +84,6 @@ public class DbPojo {
         return entity;
     }
 
-    @Deprecated
-    public <T> T add(T entity) {
-        return insert(entity);
-    }
-
     /**
      * 根据实体主键是否为空选择插入或按主键更新。
      * <p>这不是数据库原子 upsert：主键非空时只执行 UPDATE，即使数据库中不存在该主键记录，
@@ -103,11 +98,6 @@ public class DbPojo {
         }
         updateById(entity, options);
         return entity;
-    }
-
-    @Deprecated
-    public <T> T save(T entity) {
-        return insertOrUpdateById(entity);
     }
 
     public <T> T selectById(Class<T> type, Object id, DbOption... options) {

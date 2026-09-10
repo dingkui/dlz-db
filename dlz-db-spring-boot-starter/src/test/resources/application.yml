@@ -39,4 +39,3 @@ dlz:
       auto-update: true
       package-name: com.dlz.test.db.entity
     logic-delete-field: deleted
-    table-cache-time: -1

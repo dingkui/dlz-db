@@ -22,7 +22,6 @@ class DlzDbPropertiesTest {
         assertEquals("app/*", props.getSqllist().get(0));
         assertEquals("SELECT sql_key as k ,sql_value as s FROM sys_sql", props.getSql());
         assertFalse(props.isUseDbSql());
-        assertEquals(-1, props.getTableCacheTime());
         assertEquals("deleted", props.getLogicDeleteField());
         assertNotNull(props.getHelper());
         assertNotNull(props.getLog());
@@ -96,16 +95,12 @@ class DlzDbPropertiesTest {
         props.setBlob_charset("UTF-8");
         props.setSql("SELECT * FROM sys");
         props.setUseDbSql(true);
-        props.setTableCacheTime(-1);
-        assertThrows(IllegalArgumentException.class, () -> props.setTableCacheTime(600));
-        assertThrows(IllegalArgumentException.class, () -> props.setTableCacheTime(0));
         props.setLogicDeleteField("is_deleted");
 
         assertEquals("mysql", props.getDbSupport());
         assertEquals("UTF-8", props.getBlob_charset());
         assertEquals("SELECT * FROM sys", props.getSql());
         assertTrue(props.isUseDbSql());
-        assertEquals(-1, props.getTableCacheTime());
         assertEquals("is_deleted", props.getLogicDeleteField());
     }
 }

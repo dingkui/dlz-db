@@ -165,7 +165,7 @@ class DbPojoTest extends BaseDBTest {
         SysSql dict = new SysSql();
         dict.setName("xx");
         try {
-            DB.pojo.save(dict);
+            DB.pojo.insertOrUpdateById(dict);
             fail("应该抛出 SystemException");
         } catch (SystemException e) {
             assertTrue(e.getMessage().contains("SysSql.id为手动输入"));
@@ -177,7 +177,7 @@ class DbPojoTest extends BaseDBTest {
     void testAddOrUpdateWrapperWithNullId() {
         TestUser user = new TestUser();
         user.setName("张三");
-        DB.pojo.save(user);
+        DB.pojo.insertOrUpdateById(user);
     }
 
     @Test
@@ -186,7 +186,7 @@ class DbPojoTest extends BaseDBTest {
         TestUser user = new TestUser();
         user.setId(1L);
         user.setName("张三");
-        DB.pojo.save(user);
+        DB.pojo.insertOrUpdateById(user);
     }
 
     // ========== INSERT（含前置清理 + 后续查询验证） ==========

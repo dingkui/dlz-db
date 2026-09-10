@@ -27,7 +27,7 @@ class InsertDefaultPrecedenceTest extends BaseDBTest {
         DefaultLabel(String key,String value) {this.key=key;this.value=value;}
         public String key() {return key;}
         public FieldContribution contributeInsertFields(FieldContext context) {
-            return new FieldContribution(Collections.emptyList(),Collections.singletonList(new FieldValue("label",value)));
+            return new FieldContribution(Collections.singletonList(new FieldValue("label",value)));
         }
     }
     void defaults(DbOption... options) {DefaultPlugins.register(() ->Arrays.asList(options));}

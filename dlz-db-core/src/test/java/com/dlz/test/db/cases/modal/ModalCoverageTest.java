@@ -172,7 +172,7 @@ class ModalCoverageTest extends BaseDBTest {
         assertDoesNotThrow(() -> DB.pojo.insert(user, InsertOption.INCLUDE_NULL));
         TestUser added = new TestUser();
         added.setName("coverage-add-" + id);
-        assertDoesNotThrow(() -> DB.pojo.add(added));
+        assertDoesNotThrow(() -> DB.pojo.insert(added));
         assertDoesNotThrow(() -> DB.pojo.updateById(user, UpdateOption.INCLUDE_NULL));
         assertNotNull(DB.pojo.selectByIds(TestUser.class, Collections.singletonList(1L)));
         assertNotNull(DB.pojo.selectByIds(TestUser.class, "1"));

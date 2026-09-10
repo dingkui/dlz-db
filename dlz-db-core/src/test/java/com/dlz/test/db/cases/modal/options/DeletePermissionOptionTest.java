@@ -2,7 +2,6 @@ package com.dlz.test.db.cases.modal.options;
 
 import com.dlz.db.DB;
 import com.dlz.db.core.anno.TableName;
-import com.dlz.db.interceptor.*;
 import com.dlz.db.option.*;
 import com.dlz.db.option.point.WherePoint;
 import com.dlz.db.option.point.context.CrudContext;
@@ -29,7 +28,7 @@ class DeletePermissionOptionTest extends BaseDBTest {
     @BeforeEach void prepare() {
         original = new ArrayList<>(DefaultPlugins.snapshot());
         DefaultPlugins.clear();
-        DefaultPlugins.register(new LogicDeleteInterceptor("deleted"));
+        DefaultPlugins.register(DbOptionPlugin.of(new LogicDeleteOption("deleted")));
         DB.jdbc.execute("CREATE TABLE IF NOT EXISTS " + TABLE + "(id INTEGER PRIMARY KEY,tenant_id INTEGER,deleted INTEGER)");
         DB.jdbc.execute("DELETE FROM " + TABLE);
         DB.jdbc.execute("INSERT INTO " + TABLE + " VALUES(1,1,0),(2,2,0)");

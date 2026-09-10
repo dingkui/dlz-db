@@ -7,7 +7,6 @@ import com.dlz.db.dialect.DbDialect;
 import com.dlz.db.dialect.DialectRegistry;
 import com.dlz.db.exception.DbParameterException;
 import com.dlz.db.interceptor.DbPlugin;
-import com.dlz.db.interceptor.SqlBuildInterceptor;
 import com.dlz.db.internal.holder.DBHolder;
 import com.dlz.db.internal.holder.SqlHolder;
 
@@ -29,15 +28,6 @@ public final class DbConfig {
         ensureMutable();
         require(plugin);
         DbPlugin.register(plugin);
-        return this;
-    }
-
-    /** 旧插件入口，动态供给实现需迁移到 DbOptionPlugin。 */
-    @Deprecated
-    public synchronized DbConfig plugin(SqlBuildInterceptor plugin) {
-        ensureMutable();
-        require(plugin);
-        DbPlugin.registerInterceptor(plugin);
         return this;
     }
 

@@ -2,6 +2,12 @@
 
 本文记录 DLZ-DB 对使用者有影响的版本变化。当前只维护中文版本；提交级历史请查看 Git 记录和发行标签。
 
+## 8.0.1（待发布）
+
+### 移除或替代
+
+- 删除全部 `@Deprecated` 兼容入口：`SqlBuildInterceptor`、`LogicDeleteInterceptor`、`DbConfig.plugin(SqlBuildInterceptor)`、`DbPlugin.registerInterceptor(...)` 与三参数 `DbPlugin.effectiveOptions(...)`、`DbPojo.add/save`、`DlzDbProperties.tableCacheTime` 及 `FieldContribution` 旧双参数构造器。迁移方式见 [v7 升级到 v8](./docs/7.版本迁移/7.2-v7升级到v8.md)。
+
 ## 8.0.0（待发布）
 
 8.0 建立新的稳定 API 基线。后续 `8.0.x` 版本以兼容修复和功能新增为主，不随意删除公共 API、修改既有签名或收窄可见性。SPI 与实现包的承诺范围见 [API、SPI 与实现边界](./docs/6.参考手册/6.4-API-SPI与实现边界.md)。

@@ -2,13 +2,13 @@ package com.dlz.test.db.cases.modal.options;
 
 import com.dlz.db.DB;
 import com.dlz.db.interceptor.DbPlugin;
-import com.dlz.db.interceptor.LogicDeleteInterceptor;
 import com.dlz.db.plugin.DbOptionPlugin;
 import com.dlz.db.internal.inf.ISqlPara;
 import com.dlz.db.internal.items.JdbcItem;
 import com.dlz.db.option.DbOption;
 import com.dlz.db.option.DbOperation;
 import com.dlz.db.option.DbOptions;
+import com.dlz.db.option.LogicDeleteOption;
 import com.dlz.db.option.point.InsertFieldPoint;
 import com.dlz.db.option.point.WherePoint;
 import com.dlz.db.option.point.context.CrudContext;
@@ -47,7 +47,7 @@ public class OptionPointMechanismTest extends BaseDBTest {
     @AfterEach
     public void resetInterceptors() {
         DefaultPlugins.clear();
-        DefaultPlugins.register(new LogicDeleteInterceptor("deleted"));
+        DefaultPlugins.register(DbOptionPlugin.of(new LogicDeleteOption("deleted")));
     }
 
     private static String sqlOf(ISqlPara wrapper) {
@@ -120,7 +120,7 @@ public class OptionPointMechanismTest extends BaseDBTest {
         DefaultPlugins.clear();
         DbOptions userOptions = DbOptions.resolve(DbOperation.SELECT);
 
-        assertSame(userOptions, DbPlugin.effectiveOptions(DbOperation.SELECT, "user", userOptions));
+        assertSame(userOptions, DbPlugin.effectiveOptions(DbOperation.SELECT, userOptions));
     }
 
     @Test
@@ -205,8 +205,7 @@ public class OptionPointMechanismTest extends BaseDBTest {
 
         @Override
         public FieldContribution contributeInsertFields(FieldContext context) {
-            return new FieldContribution(Collections.<String>emptyList(),
-                    Collections.singletonList(new FieldValue("status", "9")));
+            return new FieldContribution(Collections.singletonList(new FieldValue("status", "9")));
         }
     }
 

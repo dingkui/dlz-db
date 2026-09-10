@@ -3,7 +3,6 @@ package com.dlz.test.db.cases.modal.options;
 import com.dlz.db.DB;
 import com.dlz.db.core.anno.*;
 import com.dlz.db.exception.DbParameterException;
-import com.dlz.db.interceptor.*;
 import com.dlz.db.option.*;
 import com.dlz.db.option.point.InsertFieldPoint;
 import com.dlz.db.option.point.context.*;
@@ -41,7 +40,7 @@ class BatchInsertOptionTest extends BaseDBTest {
         Tenant(java.util.function.IntSupplier id) { this.id=id; }
         public String key() { return "tenant"; }
         public FieldContribution contributeInsertFields(FieldContext context) {
-            return new FieldContribution(Collections.emptyList(), Collections.singletonList(new FieldValue("tenant_id",context.once(this,id::getAsInt))));
+            return new FieldContribution(Collections.singletonList(new FieldValue("tenant_id",context.once(this,id::getAsInt))));
         }
     }
     @Test void tableBatchesUseOneEffectiveOptionAndPreserveInput() {
@@ -55,7 +54,7 @@ class BatchInsertOptionTest extends BaseDBTest {
     }
     @Test void pojoBatchesCanFillColumnsAbsentFromEntity() {
         DefaultPlugins.register(() ->Collections.singletonList(new Tenant(7)));
-        DefaultPlugins.register(new LogicDeleteInterceptor("deleted"));
+        DefaultPlugins.register(DbOptionPlugin.of(new LogicDeleteOption("deleted")));
         DB.batch.insert(Arrays.asList(new Row(1),new Row(2)),1).throwIfFailed();
         assertEquals(2,DB.jdbc.selectWrapper("SELECT COUNT(*) FROM "+TABLE+" WHERE tenant_id=7 AND deleted=0").queryLong());
     }
@@ -67,7 +66,7 @@ class BatchInsertOptionTest extends BaseDBTest {
         assertEquals(9,DB.jdbc.selectWrapper("SELECT tenant_id FROM "+TABLE).queryLong());
     }
     @Test void suppliedDeletedValueIsPreserved() {
-        DefaultPlugins.register(new LogicDeleteInterceptor("deleted"));
+        DefaultPlugins.register(DbOptionPlugin.of(new LogicDeleteOption("deleted")));
         JSONMap row=new JSONMap().set("id",1).set("deleted",1);
         DB.batch.insert(TABLE,Collections.singletonList(row)).throwIfFailed();
         assertEquals(1,DB.jdbc.selectWrapper("SELECT deleted FROM "+TABLE).queryLong());

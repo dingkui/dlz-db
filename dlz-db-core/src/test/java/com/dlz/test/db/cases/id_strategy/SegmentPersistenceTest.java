@@ -167,7 +167,7 @@ class SegmentPersistenceTest extends BaseDBTest {
         sql("INSERT INTO custom_orders VALUES(7000,'existing')");
         DB.ds.use(SOURCE, () -> {
             CustomOrder single = new CustomOrder();
-            DB.pojo.save(single);
+            DB.pojo.insertOrUpdateById(single);
             assertEquals(7001, single.number.longValue());
             CustomOrder a = new CustomOrder(), b = new CustomOrder();
             DB.batch.insert(Arrays.asList(a, b)).throwIfFailed();
