@@ -104,9 +104,11 @@ public interface ISqlExecutor {
         return DbConvertUtil.getFirstColumn(getOne(sql, false, args), requiredType);
     }
     default int[] batch(String sql, List<Object[]> batchArgs) {
+        NativeSqlUtil.validateBatchArgs(sql, batchArgs);
         return doDb(conn -> {
                     try (PreparedStatement ps = conn.prepareStatement(sql)) {
                         for (Object[] args : batchArgs) {
+                            ps.clearParameters();
                             NativeSqlUtil.bindArgs(ps, args);
                             ps.addBatch();
                         }

@@ -73,6 +73,24 @@ public class NativeSqlUtil {
 
 
 
+    /** 原生批处理整批预检；字符串、注释、引用标识符中的问号不计为参数。 */
+    public static void validateBatchArgs(String sql, java.util.List<Object[]> rows) {
+        String code = com.dlz.db.internal.sql.SqlText.code(sql, true);
+        int expected = 0;
+        for (int i = 0; i < code.length(); i++) {
+            if (code.charAt(i) != '?') continue;
+            // 成对问号表示 JDBC 转义的问号运算符。
+            if (i + 1 < code.length() && code.charAt(i + 1) == '?') i++;
+            else expected++;
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            Object[] args = rows.get(i);
+            if (args == null || args.length != expected)
+                throw new com.dlz.db.exception.DbParameterException("批处理第 " + (i + 1)
+                        + " 行参数数量错误：需要 " + expected + "，实际 " + (args == null ? "null" : args.length));
+        }
+    }
+
     public static void bindArgs(PreparedStatement ps, Object... args) throws SQLException {
         if (args == null) return;
         for (int i = 0; i < args.length; i++) {

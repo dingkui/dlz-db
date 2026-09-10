@@ -69,6 +69,7 @@ public class DbBatch {
         RequireUtil.requireJdbcSql(sql);
         RequireUtil.requireList(params);
         RequireUtil.requireBatchSize(batchSize);
+        com.dlz.db.util.NativeSqlUtil.validateBatchArgs(sql, params);
         return executeSql(sql, params, batchSize);
     }
 
