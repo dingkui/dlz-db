@@ -62,12 +62,10 @@ final class BatchWriteSupport {
             for (Map<String,Object> input : inputs) {
                 if (idColumn != null && input.get(ColumnNames.key(input,idColumn)) == null) throw new DbParameterException("批量更新主键不能为空");
                 maker.setBeanInputColumns(maker.getEntityType() == null ? Collections.emptySet() : input.keySet());
+                // 列名写法与值是否为空无关，先保存映射，再应用补值及 NULL 规则。
+                input.keySet().forEach(raw -> sqlNames.put(ColumnNames.normalize(raw),raw));
                 Map<String,Object> values = new LinkedHashMap<>(input);
-                if (idColumn != null) {
-                    String inputId=ColumnNames.key(input,idColumn);
-                    sqlNames.put(idColumn,inputId);
-                    values.remove(ColumnNames.key(values,idColumn));
-                }
+                if (idColumn != null) values.remove(ColumnNames.key(values,idColumn));
                 if (maker.getEntityType() != null) values.values().removeIf(Objects::isNull);
                 if (values.isEmpty()) throw new DbParameterException("批量写入业务字段未设置");
                 FieldContext snapshot=WrapperBuildUtil.completeFields(maker,operation,input,values,options);
