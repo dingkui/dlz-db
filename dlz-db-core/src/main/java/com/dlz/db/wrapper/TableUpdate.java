@@ -77,7 +77,7 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
         com.dlz.db.internal.bean.IdInfo idInfo = updateSets.isEmpty() || ignore != null || getEntityType() == null
                 ? null : PojoCache.getIdInfo(getEntityType());
         updateSets.forEach((name, value) -> {
-            boolean skip = ignore != null ? ignore.apply(name, value)
+            boolean skip = ignore != null ? ignore.apply(ColumnNames.normalize(name), value)
                     : value == null && !includeNull
                         || primaryKeys != null && ColumnNames.contains(primaryKeys,name)
                         || idInfo != null && ColumnNames.same(name,idInfo.getDbName());
@@ -90,12 +90,13 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
     boolean hasCustomIgnore() { return ignore != null; }
 
     boolean ignoreContribution(String name, Object value) {
-        if (ignore != null) return ignore.apply(name,value);
+        if (ignore != null) return ignore.apply(ColumnNames.normalize(name),value);
         if (getTableInfo().getPrimaryKeys().stream().anyMatch(key -> ColumnNames.same(key,name))) return true;
         com.dlz.db.internal.bean.IdInfo id = getEntityType() == null ? null : PojoCache.getIdInfo(getEntityType());
         return id != null && ColumnNames.same(id.getDbName(),name);
     }
 
+    /** 回调字段名统一去引号并转小写，SQL 仍保留实际输入名称。 */
     public TableUpdate ignore(DlzFn2<String, Object,Boolean> ignore) {
         this.ignore = ignore;
         return this;

@@ -87,6 +87,40 @@ class ColumnIdentityContractTest extends BaseDBTest {
         DB.table.updateWrapper(TABLE).set("LABEL","new").set("UPDATED_BY",8).eq("id",1).execute();
         assertEquals("new",DB.table.selectWrapper(TABLE).select("\"LaBeL\"").like("LABEL","ne").queryStr());
     }
+    @Test void ignoreUsesNormalizedNamesForInputButKeepsSqlSpelling() {
+        long id=2;
+        for(String column:Arrays.asList("UPDATED_BY","`updated_by`","\"Updated_By\"")) {
+            TableUpdate update=DB.table.updateWrapper(TABLE).set("`LaBeL`","kept").set(column,99)
+                    .ignore((name,value)->"updated_by".equals(name)).eq("ID",1);
+            assertTrue(update.jdbcSql().sql.contains("SET `LaBeL`=?"));
+            update.execute();assertEquals(7,number("UPDATED_BY"));
+            DB.table.insertWrapper(TABLE).value("ID",id).value("LaBeL","inserted").value(column,99)
+                    .ignore((name,value)->"updated_by".equals(name)).execute();
+            assertNull(DB.jdbc.one("SELECT UPDATED_BY AS v FROM "+TABLE+" WHERE ID=?",id++).get("v"));
+        }
+    }
+    static class NamedFill implements DbOption,com.dlz.db.option.point.InsertFieldPoint,com.dlz.db.option.point.UpdateFieldPoint {
+        final String column;
+        NamedFill(String column) {this.column=column;}
+        public FieldContribution contributeInsertFields(FieldContext context) {return contributeUpdateFields(context);}
+        public FieldContribution contributeUpdateFields(FieldContext context) {
+            return new FieldContribution(Collections.singletonList(new FieldValue(column,99,true)));
+        }
+    }
+    @Test void ignoreUsesNormalizedNamesForPluginContributions() {
+        long id=2;
+        for(String column:Arrays.asList("UPDATED_BY","`updated_by`","\"Updated_By\"")) {
+            NamedFill fill=new NamedFill(column);
+            DB.table.updateWrapper(TABLE).set("LaBeL","kept").eq("ID",1)
+                    .ignore((name,value)->"updated_by".equals(name))
+                    .options(DbOptions.resolve(DbOperation.UPDATE,fill)).execute();
+            assertEquals(7,number("UPDATED_BY"));
+            TableInsert insert=DB.table.insertWrapper(TABLE).value("ID",id).value("LaBeL","inserted")
+                    .ignore((name,value)->"updated_by".equals(name));
+            insert.options(DbOptions.resolve(DbOperation.INSERT,fill));insert.execute();
+            assertNull(DB.jdbc.one("SELECT UPDATED_BY AS v FROM "+TABLE+" WHERE ID=?",id++).get("v"));
+        }
+    }
     static class Capture implements DbOption,WriteValidationPoint {
         FieldContext context;
         public void validateWrite(FieldContext context) {this.context=context;}

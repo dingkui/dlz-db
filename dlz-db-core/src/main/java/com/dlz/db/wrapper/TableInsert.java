@@ -70,7 +70,7 @@ public class TableInsert extends AParaTable implements IExecutorInsert {
                         getTableName(), getEntityType(), options)) == NullFieldMode.INCLUDE;
         Map<String, Object> values = new HashMap<>();
         ColumnNames.copy(insertValues).forEach((name, value) -> {
-            if (!(ignore != null ? ignore.apply(name, value) : value == null && !includeNull)) {
+            if (!(ignore != null ? ignore.apply(ColumnNames.normalize(name), value) : value == null && !includeNull)) {
                 values.put(name, value);
             }
         });
@@ -81,9 +81,10 @@ public class TableInsert extends AParaTable implements IExecutorInsert {
     boolean hasCustomIgnore() { return ignore != null; }
 
     boolean ignoreContribution(String name, Object value) {
-        return ignore != null && ignore.apply(name,value);
+        return ignore != null && ignore.apply(ColumnNames.normalize(name),value);
     }
 
+    /** 回调字段名统一去引号并转小写，SQL 仍保留实际输入名称。 */
     public TableInsert ignore(DlzFn2<String, Object, Boolean> ignore) {
         this.ignore = ignore;
         return this;
