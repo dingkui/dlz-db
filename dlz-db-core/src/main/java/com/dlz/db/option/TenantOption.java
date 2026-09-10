@@ -1,5 +1,6 @@
 package com.dlz.db.option;
 
+import com.dlz.db.internal.util.ColumnNames;
 import com.dlz.db.exception.DbParameterException;
 import com.dlz.db.option.point.*;
 import com.dlz.db.option.point.context.*;
@@ -56,14 +57,16 @@ public final class TenantOption implements DbOption, WherePoint, InsertFieldPoin
         TenantPlugin.Rule rule=rule(context);
         if (rule==null) return;
         String column=rule.getColumn();
-        if (context.getInputValues().containsKey(column)) {
-            Object input=context.getInputValues().get(column);
-            boolean beanUnset=input==null && context.getInputSources().get(column)==FieldSource.BEAN;
+        String inputColumn=ColumnNames.key(context.getInputValues(),column);
+        if (context.getInputValues().containsKey(inputColumn)) {
+            Object input=context.getInputValues().get(inputColumn);
+            boolean beanUnset=input==null && context.getInputSources().get(inputColumn)==FieldSource.BEAN;
             if (!beanUnset && !same(context,rule,input)) throw new DbParameterException("写入租户与当前身份不一致："+column);
         }
-        if (context.getSqlOperation()==DbOperation.INSERT && !context.getWriteValues().containsKey(column))
+        String writeColumn=ColumnNames.key(context.getWriteValues(),column);
+        if (context.getSqlOperation()==DbOperation.INSERT && !context.getWriteValues().containsKey(writeColumn))
             throw new DbParameterException("最终插入值缺少租户字段："+column);
-        if (context.getWriteValues().containsKey(column) && !same(context,rule,context.getWriteValues().get(column)))
+        if (context.getWriteValues().containsKey(writeColumn) && !same(context,rule,context.getWriteValues().get(writeColumn)))
             throw new DbParameterException("最终写入租户与当前身份不一致："+column);
     }
 }

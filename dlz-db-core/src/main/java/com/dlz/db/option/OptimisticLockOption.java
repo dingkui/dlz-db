@@ -1,5 +1,6 @@
 package com.dlz.db.option;
 
+import com.dlz.db.internal.util.ColumnNames;
 import com.dlz.db.exception.DbParameterException;
 import com.dlz.db.exception.OptimisticLockException;
 import com.dlz.db.internal.holder.PojoCache;
@@ -31,11 +32,12 @@ public final class OptimisticLockOption implements DbOption, InsertFieldPoint, U
                 throw new DbParameterException("乐观锁首版不支持批量写入及删除，请在规则中明确操作范围");
             String column=rule.getColumn();
             if (!context.hasColumn(column)) throw new DbParameterException("版本列不存在："+column);
-            Object input=context.getInputValues().get(column);
+            String inputColumn=ColumnNames.key(context.getInputValues(),column);
+            Object input=context.getInputValues().get(inputColumn);
             if (context.getOperation()==DbOperation.INSERT) {
-                boolean explicitNull=input==null && context.getInputValues().containsKey(column)
+                boolean explicitNull=input==null && context.getInputValues().containsKey(inputColumn)
                         && (!(context instanceof FieldContext)
-                        || ((FieldContext)context).getInputSources().get(column)!=FieldSource.BEAN);
+                        || ((FieldContext)context).getInputSources().get(inputColumn)!=FieldSource.BEAN);
                 if (explicitNull) throw new DbParameterException("初始版本不能显式设置为 NULL");
                 Object initial=input==null ? rule.getInitialVersion() : input;
                 // initialVersion=null 表示不为 INSERT 提供版本管理。
@@ -49,7 +51,7 @@ public final class OptimisticLockOption implements DbOption, InsertFieldPoint, U
                 throw new DbParameterException("乐观锁更新必须使用单主键等值定位");
             Object expected=rule.getExpectedVersion()==null ? input : rule.getExpectedVersion();
             long old=version(context,column,expected,true);
-            if (rule.getExpectedVersion()!=null && context.getInputValues().containsKey(column)
+            if (rule.getExpectedVersion()!=null && context.getInputValues().containsKey(inputColumn)
                     && (input==null || version(context,column,input,true)!=old))
                 throw new DbParameterException("输入版本与规则预期版本不一致");
             return new Plan(column,old,old+1);
@@ -90,9 +92,10 @@ public final class OptimisticLockOption implements DbOption, InsertFieldPoint, U
     @Override public void validateWrite(FieldContext context) {
         Plan plan=plan(context);
         if (plan==null) return;
-        if (!context.getWriteValues().containsKey(plan.column)
+        String column=ColumnNames.key(context.getWriteValues(),plan.column);
+        if (!context.getWriteValues().containsKey(column)
                 || !Objects.equals(DbConvertUtil.getVal4Db(context.getTableName(),plan.column,plan.newVersion),
-                    DbConvertUtil.getVal4Db(context.getTableName(),plan.column,context.getWriteValues().get(plan.column))))
+                    DbConvertUtil.getVal4Db(context.getTableName(),plan.column,context.getWriteValues().get(column))))
             throw new DbParameterException("版本字段未按乐观锁计划写入："+plan.column);
     }
     @Override public void afterExecution(ExecutionContext context) {

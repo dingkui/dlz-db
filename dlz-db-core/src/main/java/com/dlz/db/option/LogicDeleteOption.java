@@ -1,5 +1,6 @@
 package com.dlz.db.option;
 
+import com.dlz.db.internal.util.ColumnNames;
 import com.dlz.db.exception.DbParameterException;
 import com.dlz.db.internal.holder.PojoCache;
 import com.dlz.db.option.point.*;
@@ -54,7 +55,7 @@ public class LogicDeleteOption implements DbOption, WherePoint, InsertFieldPoint
     }
     @Override public FieldContribution contributeInsertFields(FieldContext context) {
         LogicDeletePlugin.Rule rule=rule(context);
-        if (rule == null || context.getFieldNames().contains(rule.getColumn())) return FieldContribution.EMPTY;
+        if (rule == null || ColumnNames.contains(context.getFieldNames(),rule.getColumn())) return FieldContribution.EMPTY;
         return new FieldContribution(Collections.singletonList(new FieldValue(rule.getColumn(),rule.getNormalValue())));
     }
     @Override public FieldContribution contributeUpdateFields(FieldContext context) {

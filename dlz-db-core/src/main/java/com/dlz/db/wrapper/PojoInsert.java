@@ -1,8 +1,10 @@
 package com.dlz.db.wrapper;
 
+import com.dlz.db.internal.util.ColumnNames;
 import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.HashMap;
+
 import java.util.Map;
 import com.dlz.db.core.anno.IdType;
 import com.dlz.db.internal.inf.IExecutorUDI;
@@ -36,14 +38,14 @@ public class PojoInsert<T> extends AParaPojo<T, TableInsert> implements IExecuto
             getPm().insertValues.clear();
             generatWithBean();
             java.util.Set<String> beanColumns = new java.util.HashSet<>(getPm().insertValues.keySet());
-            beanColumns.removeAll(explicit.keySet());
+            beanColumns.removeIf(name -> ColumnNames.contains(explicit.keySet(),name));
             getPm().setBeanInputColumns(beanColumns);
-            getPm().insertValues.putAll(explicit);
+            ColumnNames.putAll(getPm().insertValues,explicit);
             return getPm().jdbcSql();
         } finally {
             getPm().setBeanInputColumns(previousSources);
             getPm().insertValues.clear();
-            getPm().insertValues.putAll(explicit);
+            ColumnNames.putAll(getPm().insertValues,explicit);
         }
     }
     @Override

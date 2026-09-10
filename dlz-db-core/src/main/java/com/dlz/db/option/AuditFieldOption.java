@@ -1,5 +1,6 @@
 package com.dlz.db.option;
 
+import com.dlz.db.internal.util.ColumnNames;
 import com.dlz.db.exception.DbParameterException;
 import com.dlz.db.option.point.*;
 import com.dlz.db.option.point.context.*;
@@ -32,7 +33,7 @@ public final class AuditFieldOption implements DbOption, InsertFieldPoint, Updat
     @Override public void validateWrite(FieldContext context) {
         for (FieldValue field:fields(context)) {
             if (!field.isReplace()) continue;
-            String column=field.getFieldName();
+            String column=ColumnNames.key(context.getWriteValues(),field.getFieldName());
             if (!context.getWriteValues().containsKey(column)
                     || !Objects.deepEquals(DbConvertUtil.getVal4Db(context.getTableName(),column,field.getValue()),
                             DbConvertUtil.getVal4Db(context.getTableName(),column,context.getWriteValues().get(column))))

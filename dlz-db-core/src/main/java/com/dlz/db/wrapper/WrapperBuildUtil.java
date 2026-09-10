@@ -1,5 +1,6 @@
 package com.dlz.db.wrapper;
 
+import com.dlz.db.internal.util.ColumnNames;
 import com.dlz.db.internal.sql.SqlText;
 import com.dlz.db.internal.enums.DbBuildEnum;
 import com.dlz.db.util.SqlUtil;
@@ -241,11 +242,11 @@ public class WrapperBuildUtil {
     /** 原始输入不会被补值覆盖；只向本次局部待写入集合合并贡献。 */
     static FieldContext completeFields(AParaTable<?> maker, DbOperation sqlOperation,
                                         Map<String,Object> input, Map<String,Object> values, DbOptions options) {
-        Map<String,Object> original = new java.util.LinkedHashMap<>(input);
+        Map<String,Object> original = ColumnNames.copy(input);
         Map<String,FieldSource> inputSources = new java.util.LinkedHashMap<>();
         original.forEach((name,value) -> inputSources.put(name,
                 options.getOperation() == DbOperation.DELETE ? FieldSource.INTERNAL
-                : maker.getBeanInputColumns().contains(name) ? FieldSource.BEAN : FieldSource.EXPLICIT));
+                : ColumnNames.contains(maker.getBeanInputColumns(),name) ? FieldSource.BEAN : FieldSource.EXPLICIT));
         Map<String,FieldSource> sources = new java.util.LinkedHashMap<>();
         values.keySet().forEach(name -> sources.put(name,inputSources.get(name)));
         Map<String,Object> replacements = options.getOperation() == DbOperation.DELETE
@@ -262,15 +263,19 @@ public class WrapperBuildUtil {
             for (FieldValue field : contribution.getWriteValues()) {
                 if (field == null) throw new DbParameterException("字段贡献不能为空");
                 String name = DbConvertUtil.toDbName(field.getFieldName());
+                if (context.isBatch()) name = name.toLowerCase(java.util.Locale.ROOT);
+                name = ColumnNames.key(values,name);
+                String inputName = ColumnNames.key(original,name);
+                String replacementName = ColumnNames.key(replacements,name);
                 DbConvertUtil.validateDbName(name,"字段名");
                 if (!PojoCache.isColumnExists(maker.getTableName(),name))
                     throw new DbParameterException("插件贡献字段不存在：" + maker.getTableName() + "." + name);
                 if (!field.isReplace() && (values.containsKey(name)
-                        || original.containsKey(name) && inputSources.get(name) != FieldSource.BEAN)) continue;
+                        || original.containsKey(inputName) && inputSources.get(inputName) != FieldSource.BEAN)) continue;
                 if (field.isReplace()) {
-                    if (replacements.containsKey(name) && !java.util.Objects.deepEquals(replacements.get(name),field.getValue()))
+                    if (replacements.containsKey(replacementName) && !java.util.Objects.deepEquals(replacements.get(replacementName),field.getValue()))
                         throw new DbParameterException("插件覆盖字段存在冲突：" + name);
-                    replacements.put(name,field.getValue());
+                    replacements.put(replacementName,field.getValue());
                 }
                 boolean ignored = maker instanceof TableInsert
                         ? ((TableInsert) maker).ignoreContribution(name,field.getValue())

@@ -1,5 +1,6 @@
 package com.dlz.db.wrapper;
 
+import com.dlz.db.internal.util.ColumnNames;
 import java.util.List;
 import java.util.ArrayList;
 import com.dlz.db.option.point.context.NullFieldMode;
@@ -49,7 +50,7 @@ public class TableInsert extends AParaTable implements IExecutorInsert {
             log.warn("column is not exists:" + getTableName() + "." + paraName);
             return this;
         }
-        insertValues.put(paraName, value);
+        ColumnNames.put(insertValues, paraName, value);
         return this;
     }
 
@@ -68,7 +69,7 @@ public class TableInsert extends AParaTable implements IExecutorInsert {
                 new CrudContext(DbOperation.INSERT,
                         getTableName(), getEntityType(), options)) == NullFieldMode.INCLUDE;
         Map<String, Object> values = new HashMap<>();
-        insertValues.forEach((name, value) -> {
+        ColumnNames.copy(insertValues).forEach((name, value) -> {
             if (!(ignore != null ? ignore.apply(name, value) : value == null && !includeNull)) {
                 values.put(name, value);
             }

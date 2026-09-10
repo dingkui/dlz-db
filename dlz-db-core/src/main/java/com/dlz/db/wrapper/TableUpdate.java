@@ -1,5 +1,6 @@
 package com.dlz.db.wrapper;
 
+import com.dlz.db.internal.util.ColumnNames;
 import com.dlz.db.option.point.context.NullFieldMode;
 import com.dlz.db.option.point.context.CrudContext;
 import com.dlz.db.option.point.UpdateNullFieldPoint;
@@ -42,7 +43,7 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
             log.warn("column is not exists:" + getTableName() + "." + paraName);
             return this;
         }
-        updateSets.put(paraName, value);
+        ColumnNames.put(updateSets, paraName, value);
         return this;
     }
 
@@ -78,8 +79,8 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
         updateSets.forEach((name, value) -> {
             boolean skip = ignore != null ? ignore.apply(name, value)
                     : value == null && !includeNull
-                        || primaryKeys != null && primaryKeys.contains(name)
-                        || idInfo != null && name.equals(idInfo.getDbName());
+                        || primaryKeys != null && ColumnNames.contains(primaryKeys,name)
+                        || idInfo != null && ColumnNames.same(name,idInfo.getDbName());
             if (!skip) values.put(name, value);
         });
         return values;
@@ -90,9 +91,9 @@ public class TableUpdate extends AQuery<TableUpdate> implements IExecutorUDI {
 
     boolean ignoreContribution(String name, Object value) {
         if (ignore != null) return ignore.apply(name,value);
-        if (getTableInfo().getPrimaryKeys().stream().anyMatch(key -> key.equalsIgnoreCase(name))) return true;
+        if (getTableInfo().getPrimaryKeys().stream().anyMatch(key -> ColumnNames.same(key,name))) return true;
         com.dlz.db.internal.bean.IdInfo id = getEntityType() == null ? null : PojoCache.getIdInfo(getEntityType());
-        return id != null && id.getDbName().equalsIgnoreCase(name);
+        return id != null && ColumnNames.same(id.getDbName(),name);
     }
 
     public TableUpdate ignore(DlzFn2<String, Object,Boolean> ignore) {

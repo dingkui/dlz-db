@@ -1,5 +1,6 @@
 package com.dlz.db.wrapper;
 
+import com.dlz.db.internal.util.ColumnNames;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import com.dlz.db.internal.items.JdbcItem;
@@ -49,14 +50,14 @@ public class PojoUpdate<T> extends APojoQuery<PojoUpdate<T>, T, TableUpdate> imp
             getPm().where(where);
             generatWithBean();
             java.util.Set<String> beanColumns = new java.util.HashSet<>(getPm().updateSets.keySet());
-            beanColumns.removeAll(explicit.keySet());
+            beanColumns.removeIf(name -> ColumnNames.contains(explicit.keySet(),name));
             getPm().setBeanInputColumns(beanColumns);
-            getPm().updateSets.putAll(explicit);
+            ColumnNames.putAll(getPm().updateSets,explicit);
             return getPm().jdbcSql();
         } finally {
             getPm().setBeanInputColumns(previousSources);
             getPm().updateSets.clear();
-            getPm().updateSets.putAll(explicit);
+            ColumnNames.putAll(getPm().updateSets,explicit);
             getPm().where(where);
         }
     }
